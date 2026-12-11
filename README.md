@@ -59,7 +59,9 @@ QNX's packaged Rust compiler is older than kornia-slam's MSRV (1.89 for the
 libraries, 1.91 for the app), so the port uses upstream nightly and builds the
 target standard library. Upstream names the QNX 8 target `x86_64-pc-qnx` and
 sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
-1.85 toolchain.
+1.85 toolchain. We considered downgrading kornia-slam to fit that toolchain;
+it was rejected because no released kornia-slam version fits and the current
+API is what the runner uses. See `DECISIONS.md` D-033.
 
 ## Current results (2026-12-11)
 

@@ -104,7 +104,53 @@ what changed, but why the current shape is the way it is.
   QNX 8 target. The QNX 8 tailscale port (November 2026) uses the same
   toolchain approach.
 - **Consequences:** The first build compiles the QNX standard library from
-  source. The nightly is pinned because tier-3 QNX support can regress.
+  source. The nightly is pinned because tier-3 QNX support can regress. The
+  explicit downgrade-vs-nightly trade-off is recorded in D-033.
+
+#### D-033 — Do not downgrade kornia-slam to match QNX's Rust 1.85
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Note:** Recorded after the first 32 entries; kept next to D-004 because it
+  is the same trade-off.
+- **Context:** QNX's packaged Rust toolchain is 1.85.1 and ships a prebuilt
+  standard library for `x86_64-pc-nto-qnx800`. Current kornia-slam requires
+  1.89 for the libraries and 1.91 for the app. The tempting alternative was to
+  pull kornia-slam and kornia-rs back to versions that build on 1.85.1, which
+  would remove the nightly compiler and `-Zbuild-std` from the critical path.
+- **Decision:** Keep the current kornia-slam (pinned main) and use upstream
+  `nightly-2026-11-09` with `-Zbuild-std=std,panic_abort` for
+  `x86_64-pc-qnx`. Do not downgrade the estimator.
+- **Alternatives:**
+  - **QNX Rust 1.85.1 + older kornia-rs + a custom runner.** kornia-rs
+    `v0.1.10` has MSRV 1.76, so it builds on 1.85.1. But that is not
+    kornia-slam; it would mean writing the visual-odometry pipeline against
+    older crates.
+  - **QNX Rust 1.85.1 + an early 2025 kornia-slam commit.** We checked the
+    releases: `v0.1.0` (2026-09-27) already requires 1.89, and main is 1.89.
+    There is no released kornia-slam version that fits 1.85.1. An early commit
+    would have an older API, missing fixes, and its own dependency problems.
+  - **Stable Rust 1.100 with `RUSTC_BOOTSTRAP=1` and build-std.** It might
+    compile, but it is an unsupported compiler configuration and not a stable
+    path for a submission.
+  - **Ferrocene's QNX SDK.** It provides a prebuilt `rust-std-x86_64-pc-qnx`,
+    but availability and licensing under the free QNX Everywhere license were
+    not guaranteed.
+- **Why:**
+  - No released kornia-slam version builds on QNX's 1.85.1.
+  - Downgrading would trade a known toolchain problem for an older, less
+    capable estimator and more porting work.
+  - The nightly path is proven on QNX 8 by the November 2026 tailscale port
+    and needed only two small dependency patches.
+  - The current `SlamSystem` / `OrbSlam` API is what the runner uses; an early
+    commit would require rewriting the runner.
+- **Consequences:**
+  - The nightly is pinned; a different nightly may regress tier-3 QNX support.
+  - The first build compiles the QNX standard library from `rust-src`.
+  - The target is `x86_64-pc-qnx`; the 1.85.1 package's
+    `x86_64-pc-nto-qnx800` is a different, older fork.
+  - The stable-QNX option remains a fallback only if the nightly path breaks
+    and a much smaller demo is acceptable.
 
 #### D-005 — `target_os = "qnx"`, not the old `"nto"`
 
@@ -566,6 +612,7 @@ These were considered and deliberately not chosen.
 | Option | Why rejected |
 |---|---|
 | QNX's packaged Rust 1.85.1 | Below kornia-slam's 1.89/1.91 MSRV |
+| Downgrade kornia-slam to build on QNX Rust 1.85.1 | No released kornia-slam version fits; older API and more porting work |
 | Ferrocene QNX SDK | Availability/licensing under QNX Everywhere was not guaranteed |
 | Build a custom Rust compiler | Only the target std was missing; `build-std` is enough |
 | Build `kornia-slam-app` for QNX | Rerun/TUI/MCAP/camera dependency surface too large for four days |
