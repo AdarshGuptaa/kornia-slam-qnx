@@ -81,9 +81,10 @@ The QNX VM is the same QEMU/KVM target; Linux is bare metal.
 | QNX | 30 Hz | 319 | 26.0 ms | 36.2 ms | 41.1 ms | 51.6 ms | 95.54 % | 1.353 m | 0.810 m | 0 |
 
 The 30 Hz QNX run tracks more frames and scores better than the 25 Hz QNX run.
-That is **RANSAC randomness**, not a scheduling benefit: the runs diverge after
-a few hundred frames, and a different keyframe changes the map. The 300-frame
-window happened to be identical across rates; the full sequence is not.
+That is **estimator stochasticity** (RANSAC and asynchronous local mapping),
+not a scheduling benefit: the runs diverge after a few hundred frames, and a
+different keyframe changes the map. The 300-frame window happened to be
+identical across rates; the full sequence is not.
 
 This is monocular SLAM without loop closure, so the 1.2–1.5 m ATE is expected.
 The upstream `STATUS.md` numbers are stereo+IMU VIO/SLAM and are not directly

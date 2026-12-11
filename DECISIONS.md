@@ -1,0 +1,616 @@
+# Development decisions
+
+This is the "why" record for `kornia-slam-qnx`.
+
+It complements the other project documents:
+
+| Document | Purpose |
+|---|---|
+| `README.md` | Submission-facing overview, build/run instructions, results |
+| `PORTINGPLAN.md` | Forward-looking workstreams, milestones, benchmark matrix |
+| `PORTING.md` | Chronological technical change log, with exact commands |
+| `DECISIONS.md` | This file: why each choice was made, what was rejected, and what it cost |
+
+The goal is that another person can pick up the repo and understand not only
+what changed, but why the current shape is the way it is.
+
+## Timeline
+
+| Date | Milestone |
+|---|---|
+| 2026-12-11 | QNX Everywhere license accepted, QNX SDP 8.0 installed |
+| 2026-12-11 | Repo scaffolded, upstream pinned, public GitHub repo created |
+| 2026-12-11 | Upstream nightly + `-Zbuild-std` cross-compile passes |
+| 2026-12-11 | Two dependency patches: `getrandom`, `atomic-wait` |
+| 2026-12-11 | QNX QEMU image built; VM booted through Docker + KVM |
+| 2026-12-11 | First QNX SLAM run; 25 Hz / 20 Hz timing results |
+| 2026-12-12 | Full 2912-frame EuRoC `V1_01_easy` benchmark on Linux and QNX |
+| 2026-12-12 | Live Rerun telemetry bridge, tests, screenshot |
+| 2026-12-12 | VM rebuilt with 20,000 data inodes for the full dataset |
+
+## Decision log
+
+### A. Scope and upstream
+
+#### D-001 — Port the kornia-slam library, not the full application
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** `kornia-slam-app` includes Rerun, a terminal UI, MCAP sessions,
+  OAK-D/UVC camera support, and serialization. The QNX demo needed the
+  estimator, not the workstation application.
+- **Decision:** Build `apps/qnx-slam`, a small runner around
+  `kornia_slam::SlamSystem`. Do not build `kornia-slam-app` for QNX.
+- **Alternatives:**
+  - Build the full app for QNX: high dependency surface and likely days of
+    porting for TUI, Rerun, MCAP, and camera crates.
+  - Use the v0.1.0 Linux release binary: not a QNX binary.
+  - Port the whole workspace: unnecessary for the demo.
+- **Why:** The hackathon is judged on a working QNX port, not on porting the
+  workstation UI. The estimator is the meaningful part.
+- **Consequences:** The QNX demo is monocular and has no loop closure or live
+  camera. Stereo/IMU/VIO remain host-side or future work.
+
+#### D-002 — Pin kornia-slam main, not the v0.1.0 release
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The latest release is `v0.1.0` (2026-09-27); main is 0.2.0 and
+  contains newer fixes. The app and library APIs were still moving.
+- **Decision:** Pin the git dependency to
+  `a2b672d568f50019fffb2ae3603a1dbb9f29fb2b` and record the SHA in the README.
+  Pin the matching `kornia-rs` revision `1740a108...`.
+- **Alternatives:** Tag `v0.1.0` (stable but older); a floating `main`
+  dependency (unreproducible).
+- **Why:** Reproducibility without giving up the latest code.
+- **Consequences:** Every build uses the same upstream commits. Updating is a
+  deliberate one-line change.
+
+#### D-003 — Fresh port repository, not a fork
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The hackathon's Open-Source Contribution & Ports rules require a
+  new repository containing the porting layer, QNX build files, and docs. The
+  upstream must be referenced by URL, not by including its history.
+- **Decision:** Create `AdarshGuptaa/kornia-slam-qnx` as a fresh public repo,
+  Apache-2.0, with kornia-slam as a git dependency.
+- **Alternatives:** Fork upstream; vendor the full upstream tree.
+- **Why:** Complies with the rules and keeps the port small.
+- **Consequences:** No upstream history in the repo. The README and `NOTICE`
+  carry attribution.
+
+---
+
+### B. Rust toolchain
+
+#### D-004 — Use upstream nightly plus `-Zbuild-std`, not QNX's Rust package
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** QNX's packaged Rust compiler was reported as 1.85.1. kornia-slam
+  requires Rust 1.89 for the libraries and 1.91 for the app. The QNX 8 target
+  in current upstream Rust is `x86_64-pc-qnx`, a tier-3 target with no prebuilt
+  standard library.
+- **Decision:** Use `nightly-2026-11-09` with `rust-src`, target
+  `x86_64-pc-qnx`, and `-Zbuild-std=std,panic_abort`. Link with QNX `qcc`.
+- **Alternatives:**
+  - QNX's 1.85.1 compiler + an older kornia-slam subset: loses the current
+    code and still needs work.
+  - Ferrocene's QNX SDK: prebuilt `rust-std`, but availability and licensing
+    were not guaranteed under the free QNX Everywhere license.
+  - Build a custom compiler: unnecessary; only the target std was missing.
+- **Why:** It is the only free path that supports kornia-slam's MSRV and the
+  QNX 8 target. The QNX 8 tailscale port (November 2026) uses the same
+  toolchain approach.
+- **Consequences:** The first build compiles the QNX standard library from
+  source. The nightly is pinned because tier-3 QNX support can regress.
+
+#### D-005 — `target_os = "qnx"`, not the old `"nto"`
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** QNX 8's upstream target uses `target_os = "qnx"`. QNX 7.1 used
+  `"nto"` and `target_env = "nto71"`. Some crates still only know the old name.
+- **Decision:** Write QNX patches against `target_os = "qnx"` and add `qnx`
+  next to `nto` only where a crate has not been updated.
+- **Alternatives:** Pretend QNX 8 is QNX 7 (`nto`) and reuse old patches.
+- **Why:** The old `nto` path targets a different libc and network stack; it
+  would hide real incompatibilities.
+- **Consequences:** Two crates needed small patches. Most pure-Rust math and
+  image crates needed none.
+
+#### D-006 — Build-std is invoked by script, not globally in Cargo config
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** `[build] target = "x86_64-pc-qnx"` plus global `build-std` makes
+  every host build rebuild the host standard library, slowing local tests.
+- **Decision:** Keep `.cargo/config.toml` focused on the QNX linker and C
+  toolchain; `scripts/qnx-build.sh` passes `--target x86_64-pc-qnx
+  -Zbuild-std=std,panic_abort` explicitly. Host builds are normal.
+- **Alternatives:** Put everything in `.cargo/config.toml` and override on the
+  host; use separate workspaces.
+- **Why:** Faster host iteration and a clear cross-build command.
+- **Consequences:** The QNX build command is slightly longer; the script hides
+  that.
+
+---
+
+### C. QNX SDP, VM, and deploy
+
+#### D-007 — Install QNX SDP through QNX Everywhere and QSC
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The hackathon requires QNX 8.0. QNX Everywhere provides a free
+  non-commercial license. The QNX Software Center is the supported installer.
+- **Decision:** Install the SDP at `~/qnx800` through QSC, including host tools
+  and x86_64 target libraries. Skip the 20 GB QEMU Quick Start Target Image.
+- **Alternatives:** Use the QNX Developer Desktop/QSTI; use a container image;
+  skip the SDP and cross-compile elsewhere.
+- **Why:** The SDP provides `qcc`, QNX headers/libs, and `mkqnximage`, which is
+  exactly what the port needs.
+- **Consequences:** The host needs the SDP sourced in every build shell. The
+  repo uses `$HOME/qnx800/qnxsdp-env.sh` by default.
+
+#### D-008 — Build the QNX image with `mkqnximage`, not the QSTI
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The QSTI package is about 20 GB and boots a full desktop. The
+  demo needs a headless target with SSH and a data partition.
+- **Decision:** Use `mkqnximage --type=qemu --arch=x86_64` with a 4 GB data
+  partition, 20,000 inodes, hostname `qnx-slam`, and an SSH public key.
+- **Alternatives:** QSTI; a board BSP; a custom image from scratch.
+- **Why:** Small, reproducible, headless, and scriptable.
+- **Consequences:** `scripts/build-vm.sh` owns the image recipe. Rebuilding
+  wipes the data partition.
+
+#### D-009 — Boot QEMU through a container, not system libvirt
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The host had no `qemu-system-x86` or libvirt, and `sudo` needed a
+  password. The SDP's `mkqnximage --run` expects a host QEMU and libvirt bridge.
+- **Decision:** Run QEMU inside a small Debian container (`scripts/qemu-docker`)
+  with `/dev/kvm`, `--network host`, and user-mode networking. Forward host
+  port 2222 to the VM's SSH port 22.
+- **Alternatives:**
+  - Install system QEMU/libvirt (still supported, needs sudo).
+  - Conda-forge QEMU (no `qemu` package for linux-64 at the time).
+  - Build QEMU from source (too slow for the window).
+  - QSTI (too large and desktop-oriented).
+- **Why:** It gives KVM-accelerated execution with no root and no host changes.
+- **Consequences:** Docker is a runtime dependency for the default demo path.
+  `scripts/qnx-vm.sh` remains for a system QEMU install.
+
+#### D-010 — SSH is the deploy and control path
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The VM is headless. The serial console is useful for boot
+  messages but poor for repeated file copies and runs.
+- **Decision:** Bake the host public key into the image with `--ssh-ident`; use
+  `scp` for binaries/data and `ssh` for commands. `scripts/qnx-run.sh` wraps
+  both.
+- **Alternatives:** Serial console only; QNX qconn; a shared filesystem.
+- **Why:** It is the normal target workflow and works over the Docker port
+  forward.
+- **Consequences:** The default Docker path is `ssh -p 2222 root@127.0.0.1`.
+  The libvirt path uses port 22 and the VM's `192.168.122.x` address.
+
+#### D-011 — 4 GB data partition, then 20,000 inodes
+
+- **Date:** 2026-12-11, revised 2026-12-12
+- **Status:** accepted, revised
+- **Context:** The first image used the default 3,000 inodes. Copying the full
+  EuRoC sequence failed at 2,561 cam0 images with `scp: dest open ... Failure`.
+- **Decision:** Keep the 4 GB data size; add `--data-inodes=20000` to
+  `scripts/build-vm.sh`.
+- **Alternatives:** Copy only cam0 (would fit, but limits future data); use a
+  second disk; mount a host share.
+- **Why:** 20,000 inodes comfortably holds the full sequence plus logs and
+  future datasets, with no meaningful disk cost.
+- **Consequences:** The VM image must be rebuilt once; the data partition is
+  wiped. The README documents this.
+
+---
+
+### D. Dependency patches
+
+#### D-012 — Patch `getrandom 0.3.4` for QNX
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The QNX build failed with `target is not supported` from
+  `getrandom 0.3.4`. `getrandom 0.4.4` already supports QNX.
+- **Decision:** Vendor 0.3.4 in `patches/getrandom-0.3.4` and:
+  - add `target_os = "qnx"` to the `/dev/urandom` backend;
+  - add QNX to the `libc` dependency target table;
+  - include `qnx` in the `__get_errno_ptr` branch.
+- **Alternatives:**
+  - Force the `rdrand` backend with a cfg: works on x86_64 QEMU, but uses CPU
+    RNG instead of the OS CSPRNG.
+  - Upgrade the dependency: `rand`'s version range does not allow 0.4.
+  - Drop `rand`: kornia-slam's RANSAC needs it.
+- **Why:** QNX has `/dev/urandom`; using the same file backend as the other
+  Unix targets is the correct fix, and upstream 0.4 already does it.
+- **Consequences:** A 292 KB vendored crate and a `[patch.crates-io]` entry.
+  This is an upstream PR candidate.
+
+#### D-013 — Patch `atomic-wait 1.1.0` with a QNX spin backend
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** `atomic-wait` has backends for Linux futex, macOS, Windows, and
+  FreeBSD, but none for QNX. The QNX build failed with
+  `cannot find module or crate platform`. `cargo tree -i atomic-wait` shows it
+  is used by `spindle`, the worker pool pulled in by `faer`.
+- **Decision:** Vendor 1.1.0 and add `src/qnx.rs`: spin on the atomic value;
+  wake functions are no-ops because the waiter polls.
+- **Alternatives:** Implement a blocking QNX backend (POSIX condvar, or a
+  QNX-specific wait if available); use a global mutex/condvar; remove the
+  dependency.
+- **Why:** A spin is the smallest correct fallback for the demo. The critical
+  sections are worker parking, not the SLAM math itself.
+- **Consequences:** A deliberate shortcut with a comment in `qnx.rs`. It can
+  burn CPU while faer workers are idle and should be replaced by a blocking
+  primitive before production. It may affect idle CPU and jitter under load.
+  Upstream PR candidate.
+
+#### D-014 — Keep patches local and explicit
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** Forking kornia-slam or all dependencies would violate the
+  "reference upstream by URL" rule and make updates hard.
+- **Decision:** Only the two crates that fail get local patches, under
+  `patches/`, with `[patch.crates-io]` entries and a `PATCH.md` each.
+- **Alternatives:** Fork the whole dependency tree; use `[replace]`; patch
+  kornia-rs instead.
+- **Why:** Small, reviewable, reproducible, and easy to upstream.
+- **Consequences:** `Cargo.lock` records the path patches. Every patch has a
+  documented reason.
+
+---
+
+### E. Runner and tuning
+
+#### D-015 — Read EuRoC cam0 directly; no kornia-io/GStreamer
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** `kornia-io` supports GStreamer, turbojpeg, and V4L2. None are
+  needed to replay PNGs, and they add native porting surface.
+- **Decision:** Parse `sensor.yaml` with `serde_yaml`, `data.csv` with
+  `std::io`, and PNGs with the pure-Rust `image` crate.
+- **Alternatives:** Use `kornia-io` (more features, more dependencies); use
+  OpenCV; use raw frames.
+- **Why:** Pure-Rust dependencies cross-compile with no C library work.
+- **Consequences:** The runner is EuRoC-specific and monocular. Adding TUM or
+  video would need a new source reader.
+
+#### D-016 — Default to monocular `OrbSlam`; tune keypoints in Rust
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** `SystemConfig::default()` selects `OrbSlam` with monocular
+  cameras. The RON configs can set stereo/IMU, but the runner has no IMU/stereo
+  source path yet.
+- **Decision:** Use the default config and set
+  `frontend.n_keypoints = --keypoints`. Do not add VIO/stereo until the
+  monocular path is solid.
+- **Alternatives:** Start with stereo+IMU (more code, more failure modes);
+  use `Vio` (requires rectified stereo + IMU).
+- **Why:** Smallest path to a working QNX SLAM result.
+- **Consequences:** No loop closure, no IMU. The full-sequence ATE is 1.2–1.5 m
+  monocular; the upstream stereo+IMU numbers are not comparable.
+
+#### D-017 — Add `--scale` and `--keypoints` instead of lowering the frame rate
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** Native 752×480 monocular ORB took about 39 ms per frame on the
+  host, missing 30 Hz. The QNX VM is slower and jitterier.
+- **Decision:** Add `--scale` (resize image and intrinsics together) and
+  `--keypoints` (ORB budget). Use 0.5 scale and 400 keypoints for the demo.
+- **Alternatives:** Run at 15 Hz; use fewer frames; crop the image; change the
+  ORB pyramid.
+- **Why:** Scaling keeps the geometry consistent (intrinsics scale with the
+  image) and gives a large speedup with a modest accuracy cost.
+- **Consequences:** 0.5/400 at 25 Hz misses 1/300 frames on the 300-frame
+  window and 22/2912 on the full sequence. The native profile remains available
+  for accuracy comparisons.
+
+#### D-018 — Demo at 25 Hz; report 20 Hz and 30 Hz honestly
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** 30 Hz shows keyframe/local-mapping bursts. 20 Hz is clean but
+  slower. 25 Hz is a credible sensor rate with almost no misses.
+- **Decision:** Use 25 Hz for the live demo and video. Report 20 Hz (zero
+  misses in the 300-frame window) and 30 Hz (23/300 late) in the results.
+- **Alternatives:** Claim 30 Hz and hide the tail; use 20 Hz only.
+- **Why:** It is the honest trade-off and still looks real-time.
+- **Consequences:** The README and results tables show all three rates.
+
+#### D-019 — `SCHED_FIFO` through libc, priority 10
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The QNX story needs a real-time scheduling policy, not just a
+  fast binary.
+- **Decision:** `--sched-fifo` calls `sched_setscheduler(0, SCHED_FIFO, ...)`
+  via `libc` on Unix; Windows is a no-op. Use priority 10.
+- **Alternatives:** QNX-specific APIs only; no scheduling change; a separate
+  real-time thread with a message queue.
+- **Why:** POSIX `SCHED_FIFO` is available on QNX and Linux, so the same code
+  can be compared on both.
+- **Consequences:** Needs root on the QNX VM (it runs as root). Priority 10 is
+  the QNX default; a stress test should use a higher priority.
+
+#### D-020 — TUM trajectory + latency CSV, separate from telemetry
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The benchmark needs a standard trajectory format and per-frame
+  timing; the Rerun demo needs a different, richer stream.
+- **Decision:** Always write `traj.txt` (TUM) and `latency.csv`; telemetry is
+  optional and separate.
+- **Alternatives:** Only telemetry; only CSV; write Rerun directly from QNX.
+- **Why:** The files are portable, easy to score with `evo`, and survive a
+  telemetry failure.
+- **Consequences:** The runner writes three outputs; the bridge reads only the
+  optional JSON stream.
+
+---
+
+### F. Telemetry and Rerun
+
+#### D-021 — Do not run Rerun on QNX; stream JSON over SSH
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The QNX target is headless. The Rerun Rust SDK pulls Tokio,
+  gRPC, TLS, and a large dependency graph. Building it for QNX would be a
+  separate porting project.
+- **Decision:** The QNX runner prints newline-delimited JSON on stdout. SSH
+  carries it to the host. `tools/rerun_bridge.py` logs it to Rerun.
+- **Alternatives:**
+  - Build the Rerun crate for QNX: high risk, days of work.
+  - QNX TCP JSON to a host bridge: extra networking code; no benefit over SSH.
+  - File replay only: not live.
+- **Why:** It uses the already-proven SSH path, adds no QNX networking code,
+  and keeps the QNX dependency surface at `std` plus `serde_json`.
+- **Consequences:** Telemetry is live but tied to the SSH session. Images stay
+  on the host; the bridge loads them by frame index.
+
+#### D-022 — Keep images on the host; send only pose, timing, keypoints, map points
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** Sending 752×480 PNGs over the SSH pipe would dominate bandwidth
+  and add latency.
+- **Decision:** The host already has the same EuRoC dataset. The bridge maps
+  the frame index to the PNG and logs it locally.
+- **Alternatives:** Send compressed images from QNX; send only keyframes;
+  send a video stream.
+- **Why:** The telemetry link stays small and the visualization is richer.
+- **Consequences:** The host dataset must match the QNX dataset. The bridge
+  needs `--data` and Pillow.
+
+#### D-023 — Mirror the upstream app's Rerun entity layout
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** `kornia-slam-app` already has a Rerun layout in
+  `apps/kornia-slam-app/src/utils.rs`.
+- **Decision:** Use the same entity names: `image`, `image/keypoints`,
+  `world/trajectory`, `world/camera`, `world/camera/pinhole`,
+  `world/map_points`.
+- **Alternatives:** Invent a new layout; log everything under one entity.
+- **Why:** It matches upstream, so the demo is recognizable and the bridge can
+  be compared with the app.
+- **Consequences:** The Python bridge uses Rerun 0.29.2, the same version as
+  the app.
+
+#### D-024 — Telemetry is best-effort and synchronous for the demo
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** A full production design would put telemetry on its own thread
+  with a bounded queue so a slow link cannot block SLAM.
+- **Decision:** For the demo, write JSON synchronously from the main loop. A
+  broken pipe disables telemetry instead of failing the run. Map points are
+  capped at 5,000 and sent on keyframes.
+- **Alternatives:** Bounded queue + telemetry thread now; drop telemetry
+  entirely.
+- **Why:** At 25 Hz with small JSON payloads, synchronous writes are fine, and
+  the code stays simple. The failure mode is handled.
+- **Consequences:** A very slow reader could still add latency. This is
+  documented as a `shortcut:` in the code and as a production follow-up.
+
+#### D-025 — Add tests at three levels
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** Telemetry adds serialization, pose conversion, and a Python
+  bridge; all can fail silently.
+- **Decision:**
+  - Rust unit tests for JSON serialization, quaternion order, pose inversion,
+    and broken-pipe handling.
+  - Python unit tests for frame path parsing, quaternion normalization,
+    dry-run counts, and the CLI.
+  - `scripts/test-telemetry.sh` for the Rust + Python suites and a 10-frame
+    end-to-end pipe.
+- **Alternatives:** Only manual testing; only an integration test.
+- **Why:** The unit tests are fast and dataset-independent; the pipe test
+  catches integration regressions.
+- **Consequences:** 5 Rust tests and 4 Python tests currently pass. There is no
+  CI workflow yet.
+
+---
+
+### G. Benchmarks
+
+#### D-026 — Score with `evo` and the upstream `evaluate.py`
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** ATE/RPE must be comparable to published EuRoC numbers.
+- **Decision:** Vendor `scripts/eval/evaluate.py` as `bench/evaluate.py` with
+  attribution, and use `evo` in a local `.venv`.
+- **Alternatives:** Write a custom aligner; use only visual inspection.
+- **Why:** `evo` is the standard tool, and the upstream script handles EuRoC
+  timestamps and ground truth.
+- **Consequences:** `bench/requirements.txt` pins `evo` and `numpy`; scoring is
+  a host-side step.
+
+#### D-027 — Benchmark the full sequence, not only the startup window
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The first results used 300 frames. That is a bring-up check, not
+  a SLAM benchmark.
+- **Decision:** Run the full 2912-frame `V1_01_easy` sequence on Linux and QNX,
+  at 25 and 30 Hz, and report tracked %, ATE SE(3)/Sim(3), RPE, and late
+  frames.
+- **Alternatives:** Keep the 300-frame window; use only one rate.
+- **Why:** A full sequence is the credible unit; the startup window hides
+  drift and tracking loss.
+- **Consequences:** Full results: Linux 25 Hz ATE 1.282 m, QNX 25 Hz 1.543 m,
+  QNX 30 Hz 1.353 m. The QNX 30 Hz run scores better than 25 Hz because the
+  asynchronous map and RANSAC made different choices; this is documented, not
+  hidden.
+
+#### D-028 — Do not claim QNX is faster than Linux
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** QNX runs in QEMU; Linux runs bare metal. Raw wall time is not a
+  fair comparison.
+- **Decision:** Claim accuracy parity and bounded lateness, label QEMU vs bare
+  metal, and do not present QNX as a throughput win.
+- **Alternatives:** Compare QNX-QEMU to Linux-QEMU (more setup); run QNX on a
+  Raspberry Pi 5 (no hardware available).
+- **Why:** The honest claim is determinism, not speed.
+- **Consequences:** The benchmark tables include platform labels and a
+  fairness note.
+
+#### D-029 — External SLAM pipelines are literature-only for now
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** Basalt, ORB-SLAM3, OpenVINS, and VINS-Fusion have their own
+  build systems and configs. Porting them to QNX is out of scope.
+- **Decision:** Compare against published Basalt numbers in upstream
+  `STATUS.md` and ORB-SLAM3 paper numbers, clearly labelled. Optional host-only
+  Docker runs are future work.
+- **Alternatives:** Run one external pipeline live on Linux; port one to QNX.
+- **Why:** The four-day window belongs to the QNX port, not to porting other
+  SLAM stacks.
+- **Consequences:** The comparison is contextual, not measured on this host.
+
+---
+
+### H. Repository and hackathon
+
+#### D-030 — Public Apache-2.0 repo with the license visible in About
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The hackathon requires a public open-source repo with a
+  detectable license and a new repo created during the submission period.
+- **Decision:** Create `AdarshGuptaa/kornia-slam-qnx` as a fresh public repo
+  with the Apache-2.0 `LICENSE` at the root and a `NOTICE` for upstream
+  attribution.
+- **Alternatives:** MIT; GPL; a fork.
+- **Why:** Matches upstream and satisfies the rules. GitHub detects the license
+  in the About section.
+- **Consequences:** The repo is public, licensed, and has topics. The Devpost
+  submission and video are still pending.
+
+#### D-031 — Put the "verify QNX" evidence in the README
+
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Context:** The rules ask entrants to identify the files, functions, output,
+  or demonstration that prove the QNX connection.
+- **Decision:** Add a "Verify the QNX connection" section naming
+  `.cargo/config.toml`, `rust-toolchain.toml`, `scripts/qnx-build.sh`,
+  `scripts/build-vm.sh`, `scripts/qnx-run.sh`, `apps/qnx-slam/src/rt.rs`, and
+  `PORTING.md`.
+- **Alternatives:** Rely on the video alone; bury the evidence in `PORTING.md`.
+- **Why:** Reviewers can verify without reverse-engineering the repo.
+- **Consequences:** The README is longer but submission-friendly.
+
+#### D-032 — Store the Rerun demo screenshot in the repo
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The Rerun screenshot is strong visual evidence of the QNX
+  telemetry path.
+- **Decision:** Store it at `docs/img/rerun-demo.jpg` and embed it in
+  `README.md` and `docs/results.md`.
+- **Alternatives:** Link to an external image host; omit it.
+- **Why:** The repo is self-contained and the image is small (194 KB).
+- **Consequences:** The README has a `## Demo` section at the top.
+
+---
+
+## Rejected options
+
+These were considered and deliberately not chosen.
+
+| Option | Why rejected |
+|---|---|
+| QNX's packaged Rust 1.85.1 | Below kornia-slam's 1.89/1.91 MSRV |
+| Ferrocene QNX SDK | Availability/licensing under QNX Everywhere was not guaranteed |
+| Build a custom Rust compiler | Only the target std was missing; `build-std` is enough |
+| Build `kornia-slam-app` for QNX | Rerun/TUI/MCAP/camera dependency surface too large for four days |
+| Rerun Rust SDK on QNX | Tokio/gRPC/TLS porting risk; headless target |
+| TCP telemetry bridge | Extra QNX networking code; SSH stdout is simpler and proven |
+| Send images from QNX | Bandwidth and latency; the host already has the dataset |
+| QSTI / QNX Developer Desktop | ~20 GB, desktop-oriented; `mkqnximage` is enough |
+| System QEMU/libvirt via sudo | No passwordless sudo; Docker + KVM works without root |
+| Conda-forge QEMU | No `qemu` package for linux-64 at the time |
+| Copy only cam0 to the VM | Would fit inodes, but limits future datasets; 20k inodes is cleaner |
+| Port ORB-SLAM3/Basalt/OpenVINS | Out of scope for the four-day window |
+| Claim QNX is faster than Linux | QNX is virtualized; the honest claim is determinism |
+| 30 Hz-only demo | Keyframe bursts cause too many misses; 25 Hz is the honest profile |
+
+## Commit map
+
+| Commit | What it added |
+|---|---|
+| `b05d0f0` | Repo scaffold, README, LICENSE, plan, runner skeleton |
+| `f452e45` | `getrandom` and `atomic-wait` QNX patches |
+| `5641fe6` | First successful `x86_64-pc-qnx` build |
+| `9025dcd` | Scale/keypoint tuning and host baseline results |
+| `2eda8a9` | VM scripts and no-root Docker QEMU path |
+| `fa732b7` | QNX runtime results and Docker QEMU path |
+| `5380c4e` | Docs updated with verified QNX results |
+| `12ecd6e` | Live Rerun telemetry, tests, full-sequence benchmark |
+| `7cf2a7f` | Rerun demo screenshot in README and results |
+
+## Open decisions and next steps
+
+| Topic | Current state | Next decision |
+|---|---|---|
+| Windows benchmark | Runner is portable; no MSVC run yet | Install Rust MSVC on the Windows partition and run the same 300/2912-frame window |
+| Stereo/IMU/VIO | Runner is monocular only | Extend the runner or use the upstream app on the host |
+| Second sequence | Only `V1_01_easy` downloaded | Fetch `MH_01_easy` from a mirror or the 12 GB Machine Hall archive |
+| Stress test | `SCHED_FIFO` works; no CPU hog yet | Run 25 Hz with a QNX busy loop at lower priority and compare misses |
+| Upstream PRs | Two local patches | Send `getrandom 0.3.4` and `atomic-wait 1.1.0` QNX patches upstream |
+| Video and Devpost | Not recorded | Record <3 minutes, write the submission text, submit before 2026-12-15 14:00 EST |
+| Collaborator | Repo is public; no collaborator added | Add the GitHub username and agree on branch ownership |
+
+## Maintenance rule
+
+When a decision changes, do not delete the old entry.
+
+Add a new entry with the same number and a `superseded by` note, or add a new
+number and mark the old one `superseded`.
+
+The history of why the project changed is part of the porting work.

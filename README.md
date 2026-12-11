@@ -11,7 +11,7 @@ QNX Global Hackathon 2026
 > `SCHED_FIFO`. On the full 2912-frame EuRoC `V1_01_easy` sequence it misses 22
 > frames at 25 Hz (ATE 1.543 m). Live Rerun telemetry is available on the host.
 > The 300-frame window is identical across replay rates; full runs diverge
-> through RANSAC, as expected.
+> through RANSAC and asynchronous local mapping, as expected.
 
 ## Demo
 
@@ -84,8 +84,8 @@ EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure.
 | QNX 8.0 QEMU | 30 Hz | 319 | 26.0 ms | 36.2 ms | 1.353 m | 95.54 % |
 
 Full table, RPE, and the stochasticity caveat: [`docs/results.md`](docs/results.md).
-The QNX 30 Hz run scores better than the 25 Hz run because RANSAC chose a
-different keyframe; it is not a scheduling benefit.
+The QNX 30 Hz run scores better than the 25 Hz run because the asynchronous
+map and RANSAC made different choices; it is not a scheduling benefit.
 
 ## Architecture
 
@@ -116,6 +116,7 @@ bench/              benchmark protocol and result tables
 docs/               architecture and results
 PORTINGPLAN.md      workstreams, milestones, benchmark matrix
 PORTING.md          every QNX change and why
+DECISIONS.md        development decision log: context, alternatives, consequences
 ```
 
 ## Build on the host (Linux or Windows)

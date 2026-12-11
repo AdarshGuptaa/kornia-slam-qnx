@@ -2,7 +2,8 @@
 
 Chronological record of the QNX port: what changed, why, and what is still
 unverified. `PORTINGPLAN.md` is the forward-looking plan; this file is the
-evidence trail.
+evidence trail. `DECISIONS.md` records the reasoning behind each major choice,
+including the options that were rejected.
 
 ## 2026-12-11 — bootstrap
 
@@ -82,8 +83,10 @@ select for `target_os = "qnx"`.
 
 `getrandom 0.4.4` already lists QNX in exactly the same `use_file` branch, so
 the 0.3.4 fix is the same one-liner plus the dependency and errno plumbing.
-`atomic-wait` has no QNX futex backend; its only use here is random-state
-reseeding, so a bounded spin is the smallest correct fallback.
+`atomic-wait` has no QNX futex backend; it is used by `spindle` (faer's
+worker pool) to park workers. The spin fallback is a demo shortcut and can
+burn CPU while workers are idle; a production port should use a blocking
+primitive.
 
 ### Verified
 
@@ -209,9 +212,9 @@ Full EuRoC `V1_01_easy`, 2912 frames, monocular `OrbSlam`, no loop closure,
 | QNX | 25 Hz | 22 | 23.9 ms | 34.6 ms | 1.543 m | 92.79 % |
 | QNX | 30 Hz | 319 | 26.0 ms | 36.2 ms | 1.353 m | 95.54 % |
 
-The QNX 30 Hz run scores better than the 25 Hz run because RANSAC chose a
-different keyframe; it is not a scheduling effect. Full runs diverge after a
-few hundred frames.
+The QNX 30 Hz run scores better than the 25 Hz run because the asynchronous
+map and RANSAC made different choices; it is not a scheduling effect. Full
+runs diverge after a few hundred frames.
 
 ### VM inode limit
 

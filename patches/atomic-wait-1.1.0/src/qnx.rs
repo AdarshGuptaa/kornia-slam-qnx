@@ -1,9 +1,9 @@
 use core::sync::atomic::{AtomicU32, Ordering};
 
-/// QNX 8 has no futex. `atomic-wait` is used only for the short critical
-/// section around random-state reseeding, so a bounded spin is acceptable
-/// here. `shortcut: spin instead of a QNX SyncWait object; replace if this
-/// ever guards a long critical section.`
+/// QNX 8 has no futex. `atomic-wait` is used by `spindle` (faer's worker
+/// pool) to park idle workers. This spin fallback is a demo shortcut: it can
+/// burn CPU while workers are idle. `shortcut: spin instead of a blocking
+/// wait; upgrade when faer worker parking dominates idle CPU or jitter.`
 #[inline]
 pub fn wait(a: &AtomicU32, expected: u32) {
     while a.load(Ordering::Acquire) == expected {
