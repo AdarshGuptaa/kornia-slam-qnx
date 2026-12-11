@@ -6,11 +6,10 @@ QEMU x86_64 target.
 [Upstream: kornia-slam](https://github.com/kornia/kornia-slam) · Apache-2.0 ·
 QNX Global Hackathon 2026
 
-> **Status: QNX binary builds.** The host runner and the `x86_64-pc-qnx`
-> cross-build both pass. The QNX binary is a 12 MB ELF linked against
-> `/usr/lib/ldqnx-64.so.2`; running it in QEMU is the next step. Benchmark
-> tables are added as they land. Nothing here claims a QNX runtime result that
-> has not been reproduced.
+> **Status: QNX demo runs.** The monocular runner builds for `x86_64-pc-qnx`
+> and runs in a QNX 8.0 QEMU target under `SCHED_FIFO`. On a 300-frame EuRoC
+> window it misses 1 frame at 25 Hz and 0 at 20 Hz. The trajectory is identical
+> across replay rates; only the scheduling changes.
 
 ## Why QNX
 
@@ -60,9 +59,12 @@ sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
 | Host run, V1_01_easy, 300 frames, native 752×480, 30 Hz | 172/300 late, p50 39.2 ms |
 | Host run, same window, 0.5 scale + 500 keypoints, 30 Hz | 4/300 late, p50 20.8 ms, p95 29.5 ms |
 | QNX cross-build, `x86_64-pc-qnx` | pass, 12 MB QNX ELF |
-| QNX runtime in QEMU | pending |
+| QNX 8.0 QEMU, 0.5 scale + 400 kp, 30 Hz | 23/300 late, p50 24.7 ms, p95 34.5 ms |
+| QNX 8.0 QEMU, 0.5 scale + 400 kp, 25 Hz | 1/300 late, p50 24.0 ms, p95 34.2 ms, ATE 0.227 m |
+| QNX 8.0 QEMU, 0.5 scale + 400 kp, 20 Hz | 0/300 late, p50 25.0 ms, p95 37.3 ms |
 
-These are bring-up numbers, not the benchmark table.
+Full table: [`bench/results.csv`](bench/results.csv). The ATE is on the 300-frame
+startup window, not the full sequence.
 
 ## Architecture
 
@@ -105,7 +107,7 @@ cargo build --release -p qnx-slam
 Run a short EuRoC window:
 
 ```bash
-scripts/fetch-demo-data.sh MH_01_easy
+scripts/fetch-demo-data.sh V1_01_easy
 cargo run --release -p qnx-slam -- \
   --data data/euroc/V1_01_easy \
   --max-frames 300 \
@@ -151,37 +153,41 @@ mkqnximage --run=-h
 grep 'Startup complete' output/qemu.out
 
 cd -
-scripts/qnx-run.sh target/x86_64-pc-qnx/release/qnx-slam -- \
+scripts/qnx-run.sh target/x86_64-pc-qnx/release/qnx-slam \
   --data /data/euroc/V1_01_easy \
   --max-frames 300 \
-  --rate 30 \
+  --rate 25 \
   --scale 0.5 \
-  --keypoints 500 \
+  --keypoints 400 \
   --sched-fifo \
   --trajectory-out /data/traj-qnx.txt \
   --latency-out /data/latency-qnx.csv
 ```
 
-If the host has no libvirt bridge, `scripts/qnx-vm.sh` boots the same image
-with QEMU user-mode networking and forwards SSH to `localhost:2222`:
+If the host has no libvirt bridge, `scripts/qnx-vm-docker.sh` boots the same
+image through a QEMU container with KVM and user-mode networking, and forwards
+SSH to `localhost:2222`:
 
 ```bash
-scripts/qnx-vm.sh
+scripts/qnx-vm-docker.sh
 QNX_HOST_IP=127.0.0.1 QNX_PORT=2222 scripts/qnx-run.sh \
-  target/x86_64-pc-qnx/release/qnx-slam -- --data /data/euroc/V1_01_easy ...
+  target/x86_64-pc-qnx/release/qnx-slam \
+  --data /data/euroc/V1_01_easy --max-frames 300 --rate 25 \
+  --scale 0.5 --keypoints 400 --sched-fifo
 ```
 
-QEMU can be installed system-wide (`qemu-system-x86`, `libvirt-daemon-system`)
-or entirely in user space, for example:
-
-```bash
-curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C ~/.local bin/micromamba
-~/.local/bin/micromamba create -y -p ~/.local/qemu-env -c conda-forge qemu
-export PATH="$HOME/.local/qemu-env/bin:$PATH"
-```
+The container is built from `scripts/qemu-docker/Dockerfile`, gets `/dev/kvm`,
+and is pinned to a CPU set (`QNX_VM_CPUSET`, default `4-11`). For a system QEMU,
+`scripts/qnx-vm.sh` boots the image directly with QEMU user-mode networking.
 
 Copy the dataset into the VM once with `scp` (the image script reserves a 4 GB
-data partition), or use a shared path in your own QEMU invocation.
+data partition), or use a shared path in your own QEMU invocation. The demo
+uses a 400-frame subset of `V1_01_easy`:
+
+```bash
+mkdir -p /data/euroc
+scp -P 2222 -r data/euroc/V1_01_easy-demo root@127.0.0.1:/data/euroc/
+```
 
 ## Benchmarks
 

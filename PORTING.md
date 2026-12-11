@@ -137,6 +137,43 @@ QEMU is not installed system-wide on this host and `sudo` needs a password, so
 the VM is booted through `scripts/qnx-vm.sh` with QEMU user-mode networking.
 QNX runtime numbers are still pending.
 
+## 2026-12-11 — first QNX run
+
+### Environment
+
+- QNX SDP 8.0.0 image, booted at `QNX qnx-slam 8.0.0 2026/10/30 ... x86pc x86_64`.
+- QEMU 7.2.22 (Debian bookworm container), `-enable-kvm -cpu host`, 4 vCPU,
+  2 GB RAM, vCPUs pinned to host CPUs 4–11.
+- Binary: `target/x86_64-pc-qnx/release/qnx-slam`, stripped on deploy.
+- Dataset: 400-frame cam0 subset of EuRoC `V1_01_easy` at
+  `/data/euroc/V1_01_easy-demo`.
+
+### Change
+
+No new porting patch was needed for the run. `SCHED_FIFO` is requested through
+`apps/qnx-slam/src/rt.rs` (`sched_setscheduler(0, SCHED_FIFO, ...)`) and succeeds
+as root. The deploy path is `scripts/qnx-run.sh`; the VM is booted from the
+`scripts/qemu-docker/Dockerfile` image without host root.
+
+### Verified
+
+300 frames, `--scale 0.5 --keypoints 400`, `SCHED_FIFO` priority 10:
+
+| rate | p50 | p95 | p99 | max | misses / 300 |
+|---|---:|---:|---:|---:|---:|
+| 30 Hz | 24.7 ms | 34.5 ms | 38.6 ms | 41.0 ms | 23 |
+| 25 Hz | 24.0 ms | 34.2 ms | 37.2 ms | 40.2 ms | 1 |
+| 20 Hz | 25.0 ms | 37.3 ms | 41.3 ms | 45.3 ms | 0 |
+
+The 25 Hz and 20 Hz trajectories are byte-identical (190 poses), so the
+scheduling change does not alter the estimator result. ATE on the startup
+window: 0.227 m SE(3), 0.045 m Sim(3), 0 jumps.
+
+### Upstream
+
+No PR yet. The two dependency patches (`getrandom 0.3.4`, `atomic-wait 1.1.0`)
+are the upstream candidates.
+
 ## Template for later entries
 
 ```

@@ -118,10 +118,10 @@ Coordination rules:
 
 | Date | Workstream | State | Note |
 |---|---|---|---|
-| 2026-12-11 | A | in progress | SDP installed; QNX build and VM image pass; QEMU runtime pending |
-| 2026-12-11 | B | in progress | host run tuned (0.5 scale, 500 kp); QNX run pending |
-| 2026-12-11 | C | in progress | host baseline recorded; QNX/Linux/Windows matrix pending |
-| 2026-12-11 | D | in progress | README, plan, log published |
+| 2026-12-11 | A | done | SDP, QNX build, VM image, KVM boot, SSH all pass |
+| 2026-12-11 | B | done | monocular QNX run: 20 Hz 0 misses, 25 Hz 1 miss |
+| 2026-12-11 | C | in progress | host + QNX baselines recorded; Windows/stereo matrix pending |
+| 2026-12-11 | D | in progress | README, plan, log, results published |
 
 ## 7. Milestones
 

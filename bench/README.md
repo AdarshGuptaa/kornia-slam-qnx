@@ -1,7 +1,11 @@
 # Benchmarks
 
-This directory holds the benchmark protocol and, later, the result tables and
-plots. The plan is in [`../PORTINGPLAN.md`](../PORTINGPLAN.md).
+This directory holds the benchmark protocol and the result tables. The plan is
+in [`../PORTINGPLAN.md`](../PORTINGPLAN.md); current numbers are in
+[`results.csv`](results.csv) and [`../docs/results.md`](../docs/results.md).
+
+Current QNX config: QNX 8.0.0, QEMU 7.2.22 with KVM, 4 vCPU, 2 GB, vCPUs
+pinned to host CPUs 4–11, `SCHED_FIFO` priority 10.
 
 ## Questions
 
