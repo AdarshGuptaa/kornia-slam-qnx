@@ -1,15 +1,16 @@
 # Raw benchmark runs
 
-These are the retained artifacts behind the native-20, stress-pair, and
-drop-late rows of `bench/results.csv`. The fixed-rate full-sequence and
-300-frame baseline/telemetry rows were measured but their raw files are not
-retained here. Files are small: per-frame latency CSVs, TUM trajectories where
-kept, and stress meta/run logs.
+These are the retained artifacts behind the native-20, Linux-VM, stress-pair,
+and drop-late rows of `bench/results.csv`. The fixed-rate bare-metal
+full-sequence and 300-frame baseline/telemetry rows were measured but their raw
+files are not retained here. Files are small: per-frame latency CSVs, TUM
+trajectories where kept, and stress meta/run logs.
 
 | Directory | What it is |
 |---|---|
 | `native-20/linux/` | Full `V1_01_easy`, native 20 Hz, Linux |
 | `native-20/qnx/` | Full `V1_01_easy`, native 20 Hz, QNX + mlockall |
+| `linux-vm/` | Identical 4-vCPU / 2 GB QEMU guest: native 20 Hz FIFO/CFS, fixed 25/30 Hz, hog pair |
 | `qnx-stress/fifo1-verified/` | 300 frames, 4 hog threads, `SCHED_FIFO` 20 |
 | `qnx-stress/fifo0-verified/` | Same load, no `SCHED_FIFO` |
 | `qnx-stress/drop-late-30/` | Fixed 30 Hz with `--drop-late` |

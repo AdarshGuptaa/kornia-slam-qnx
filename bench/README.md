@@ -8,6 +8,10 @@ This directory holds the benchmark protocol and result tables. The plan is in
 Current QNX config: QNX 8.0.0, QEMU 7.2.22 with KVM, 4 vCPU, 2 GB, vCPUs pinned
 to host CPUs 4–11, `SCHED_FIFO` priority 10, `mlockall`, root.
 
+Parity Linux guest: Ubuntu 24.04.5, same QEMU container, 4 vCPU, 2 GB, same
+cpuset, `SCHED_FIFO` 10, `mlockall`. See
+[`runs/linux-vm/README.md`](runs/linux-vm/README.md).
+
 ## Questions
 
 1. **Native deadline.** EuRoC cam0 is 20 Hz. At the source timestamp cadence,
@@ -26,6 +30,7 @@ to host CPUs 4–11, `SCHED_FIFO` priority 10, `mlockall`, root.
 | Platform | Build | Binary | Sequences |
 |---|---|---|---|
 | QNX 8.0 QEMU x86_64 | `scripts/qnx-build.sh` | `qnx-slam`, `qnx-hog`, `qnx-msg` | V1_01 |
+| Linux QEMU x86_64 | `cargo build --release` | `qnx-slam` | V1_01 |
 | Linux bare metal | `cargo build --release` | `qnx-slam` | V1_01 |
 | Windows 11 bare metal | `cargo build --release` | `qnx-slam` | pending |
 
@@ -54,20 +59,25 @@ sequence table is one run per cell.
 - Record `uname -a`, CPU model, RAM, QEMU version, Rust version, and QNX SDP
   version with the results.
 - QNX: 4 vCPU, 2 GB, KVM, QEMU pinned with `taskset`/Docker cpuset.
+- Linux parity VM: same QEMU container, 4 vCPU, 2 GB, same cpuset,
+  `SCHED_FIFO` 10, `mlockall`; see `runs/linux-vm/README.md`.
 - Stress: `scripts/qnx-stress.sh` with 4 hog threads, `FIFO=1/0`.
 - Fault injection: `--drop-every`, `--blank-every`, `--delay-every`.
 - Score with `evo` or `bench/evaluate.py`.
 - Retain raw runs under `bench/runs/`; see its README. The current native,
-  stress-pair, and fault artifacts are committed.
+  Linux-VM, stress-pair, and fault artifacts are committed.
 
 ## Fairness
 
-QNX runs in QEMU. Linux can run bare metal. Do not present raw wall time as a
-QNX speed claim. The defensible claims are:
+The primary comparison is QNX and Linux in identical QEMU guests. Do not
+present raw wall time as a QNX speed claim. The defensible claims are:
 
-- accuracy parity across platforms;
-- bounded lateness and fewer deadline misses under load;
+- the same runner, inputs, vCPU count, RAM, host CPU set, scheduler, and
+  `mlockall` on both guests;
+- bounded lateness and deadline misses under load;
 - every timing number labelled with its platform and virtualization.
 
-QNX uses `SCHED_FIFO` in QEMU; Linux uses CFS bare metal. The comparison
-includes scheduler policy and virtualization, not only the OS.
+Residual differences: QNX uses an IDE disk while Linux uses virtio, and the
+guest kernels differ. Bare-metal Linux is a hardware reference, not the
+OS comparison. Accuracy is reported as measured; QNX yaw drift is higher in
+the native and 25 Hz runs.

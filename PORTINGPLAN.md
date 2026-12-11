@@ -120,7 +120,7 @@ Coordination rules:
 |---|---|---|---|
 | 2026-12-11 | A | done | SDP, QNX build, VM image, KVM boot, SSH all pass |
 | 2026-12-12 | B | done | native 20 Hz, end-to-end metrics, mlockall, faults, hog, IPC |
-| 2026-12-12 | C | in progress | full native/stress matrix; Windows/stereo pending |
+| 2026-12-12 | C | in progress | full native/stress matrix; Linux parity VM done; Windows/stereo pending |
 | 2026-12-12 | D | in progress | README, results, decision log published; video pending |
 
 ## 7. Milestones
@@ -186,6 +186,7 @@ Exit criterion: three-platform accuracy table and pipeline comparison.
 | Platform | Build | Binary | Sequences | Notes |
 |---|---|---|---|---|
 | QNX 8.0 QEMU x86_64 | cross | `apps/qnx-slam` | V1_01 | 4 vCPU, 2 GB, KVM, `SCHED_FIFO` |
+| Linux QEMU x86_64 | native | `apps/qnx-slam` | V1_01 | same 4 vCPU, 2 GB, KVM, `SCHED_FIFO` |
 | Linux (Pop!_OS 24.04) | native | `apps/qnx-slam` | V1_01 | bare metal, same CPU |
 | Windows 11 | native MSVC | `apps/qnx-slam` + upstream app | same | bare metal, same CPU |
 

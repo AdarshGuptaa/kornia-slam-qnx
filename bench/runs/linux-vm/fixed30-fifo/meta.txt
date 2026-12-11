@@ -1,0 +1,16 @@
+guest=Ubuntu 24.04.5 LTS
+kernel=6.8.0-155-generic
+qemu=7.2.22
+vcpu=4
+ram_mb=2048
+cpuset=4-11
+cpu_model=host
+mode=fixed
+replay_hz=30
+scale=0.5
+keypoints=400
+frames=2912
+sched_fifo=1
+priority=10
+mlockall=1
+rc=0

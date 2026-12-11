@@ -535,7 +535,7 @@ what changed, but why the current shape is the way it is.
 #### D-028 — Do not claim QNX is faster than Linux
 
 - **Date:** 2026-12-12
-- **Status:** accepted
+- **Status:** superseded by D-041
 - **Context:** QNX runs in QEMU; Linux runs bare metal. Raw wall time is not a
   fair comparison.
 - **Decision:** Claim accuracy parity and bounded lateness, label QEMU vs bare
@@ -544,7 +544,8 @@ what changed, but why the current shape is the way it is.
   Raspberry Pi 5 (no hardware available).
 - **Why:** The honest claim is determinism, not speed.
 - **Consequences:** The benchmark tables include platform labels and a
-  fairness note.
+  fairness note. D-041 replaces the bare-metal comparison with an identical-VM
+  pair and drops the accuracy-parity claim.
 
 #### D-029 — External SLAM pipelines are literature-only for now
 
@@ -734,6 +735,31 @@ what changed, but why the current shape is the way it is.
   resource manager.
 - **Consequences:** The README and `docs/results.md` state what is measured
   and what is not. The review subagent is asked to check for overclaims.
+
+#### D-041 — Benchmark Linux in the same QEMU guest shape as QNX
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The first comparison ran QNX in a 4-vCPU / 2 GB QEMU guest with
+  `SCHED_FIFO`, but Linux on the 16-thread host with CFS. That mixes
+  virtualization, core count, RAM, and scheduler policy, so it cannot support
+  an OS-level claim.
+- **Decision:** Boot Ubuntu 24.04.5 in the same `qnx-qemu` container with
+  `-smp 4 -m 2G -cpu host`, cpuset 4–11, `SCHED_FIFO` 10, and `mlockall`.
+  Run native 20 Hz, fixed 25 Hz, and fixed 30 Hz on the full sequence. Keep
+  bare-metal Linux as a hardware reference.
+- **Alternatives:** Pin bare-metal Linux to the same CPUs only; compare only
+  within QNX; remove the Linux comparison.
+- **Why:** Both guests then share virtualization, vCPU count, RAM, host CPU
+  set, scheduler, and memory locking. The remaining differences are the guest
+  OS/kernel and QNX’s IDE disk versus Linux virtio.
+- **Consequences:** In the identical VM, Linux misses 0/2912 at native 20 Hz,
+  0/2912 at 25 Hz, and 29/2912 at 30 Hz; QNX misses 12, 290, and 2401. Linux
+  produced the same trajectory at every rate, while QNX’s native/25 Hz runs
+  have one jump and higher yaw RPE. Under four CPU hogs at native 20 Hz, FIFO
+  20 gives QNX 1/300 missed and Linux 17/300; without FIFO, QNX misses 300 and
+  Linux 299, with a 30 s vs 78 s tail. The README and results now lead with the
+  same-VM pair; the old bare-metal-vs-QNX framing is removed.
 
 ## Rejected options
 
