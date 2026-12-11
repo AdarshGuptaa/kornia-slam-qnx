@@ -162,6 +162,24 @@ scripts/qnx-run.sh target/x86_64-pc-qnx/release/qnx-slam -- \
   --latency-out /data/latency-qnx.csv
 ```
 
+If the host has no libvirt bridge, `scripts/qnx-vm.sh` boots the same image
+with QEMU user-mode networking and forwards SSH to `localhost:2222`:
+
+```bash
+scripts/qnx-vm.sh
+QNX_HOST_IP=127.0.0.1 QNX_PORT=2222 scripts/qnx-run.sh \
+  target/x86_64-pc-qnx/release/qnx-slam -- --data /data/euroc/V1_01_easy ...
+```
+
+QEMU can be installed system-wide (`qemu-system-x86`, `libvirt-daemon-system`)
+or entirely in user space, for example:
+
+```bash
+curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C ~/.local bin/micromamba
+~/.local/bin/micromamba create -y -p ~/.local/qemu-env -c conda-forge qemu
+export PATH="$HOME/.local/qemu-env/bin:$PATH"
+```
+
 Copy the dataset into the VM once with `scp` (the image script reserves a 4 GB
 data partition), or use a shared path in your own QEMU invocation.
 

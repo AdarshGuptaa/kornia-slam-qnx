@@ -107,6 +107,36 @@ backend, not the QNX cfg. Runtime in QEMU is pending.
 Both are small enough for upstream PRs: `getrandom` (QNX 8 support in 0.3.x)
 and `atomic-wait` (QNX backend).
 
+## 2026-12-11 — VM image and demo profile
+
+### Image
+
+`scripts/build-vm.sh` builds the QNX 8.0 x86_64 QEMU image from the SDP:
+`output/disk-qemu` 4.0 GB, `output/ifs.bin` 11 MB, `--data-size=4000`, SSH key
+installed for root, hostname `qnx-slam`. No QSTI package is used.
+
+### Demo profile
+
+The native 752×480 monocular run is about 39 ms per frame on the host, which
+misses a 30 Hz deadline. The runner now has `--scale` (image and intrinsics)
+and `--keypoints` (ORB budget). Profile `--scale 0.5 --keypoints 500` on
+`V1_01_easy`, frames 0–299, 30 Hz:
+
+```
+frames=300 errors=0 deadline_ms=33.3 misses=4
+p50=20.8ms p95=29.5ms p99=34.4ms max=36.9ms
+ate_se3_rmse=0.251 ate_sim3_rmse=0.055
+```
+
+The ATE covers the startup window only; it is a sanity check that the runner
+and trajectory writer are correct, not a full-sequence benchmark.
+
+### Runtime
+
+QEMU is not installed system-wide on this host and `sudo` needs a password, so
+the VM is booted through `scripts/qnx-vm.sh` with QEMU user-mode networking.
+QNX runtime numbers are still pending.
+
 ## Template for later entries
 
 ```

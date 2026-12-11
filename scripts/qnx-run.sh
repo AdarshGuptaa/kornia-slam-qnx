@@ -28,11 +28,23 @@ fi
 user=${QNX_USER:-root}
 remote_dir=${QNX_REMOTE_DIR:-/data/home/$user/bin}
 ssh_key=${SSH_KEY:-$HOME/.ssh/id_ed25519}
+port=${QNX_PORT:-22}
+known_hosts=${QNX_KNOWN_HOSTS:-$target_dir/local/known_hosts}
 ssh_opts=(
   -o BatchMode=yes
   -o ConnectTimeout=5
-  -o UserKnownHostsFile="$target_dir/local/ssh-ident"
+  -o StrictHostKeyChecking=accept-new
+  -o UserKnownHostsFile="$known_hosts"
   -i "$ssh_key"
+  -p "$port"
+)
+scp_opts=(
+  -o BatchMode=yes
+  -o ConnectTimeout=5
+  -o StrictHostKeyChecking=accept-new
+  -o UserKnownHostsFile="$known_hosts"
+  -i "$ssh_key"
+  -P "$port"
 )
 
 tmp=$(mktemp -d)
@@ -41,7 +53,7 @@ name=$(basename "$bin")
 ntox86_64-strip -o "$tmp/$name" "$bin" 2>/dev/null || cp "$bin" "$tmp/$name"
 
 ssh "${ssh_opts[@]}" "$user@$ip" "mkdir -p $remote_dir"
-scp -q "${ssh_opts[@]}" "$tmp/$name" "$user@$ip:$remote_dir/$name"
+scp -q "${scp_opts[@]}" "$tmp/$name" "$user@$ip:$remote_dir/$name"
 args=
 if [ "$#" -gt 0 ]; then
   args=$(printf ' %q' "$@")

@@ -118,9 +118,9 @@ Coordination rules:
 
 | Date | Workstream | State | Note |
 |---|---|---|---|
-| 2026-12-11 | A | in progress | SDP installed; QNX cross-build passes; VM pending |
-| 2026-12-11 | B | in progress | host run works on V1_01; QNX runtime pending |
-| 2026-12-11 | C | not started | protocol written, evo installed in `.venv` |
+| 2026-12-11 | A | in progress | SDP installed; QNX build and VM image pass; QEMU runtime pending |
+| 2026-12-11 | B | in progress | host run tuned (0.5 scale, 500 kp); QNX run pending |
+| 2026-12-11 | C | in progress | host baseline recorded; QNX/Linux/Windows matrix pending |
 | 2026-12-11 | D | in progress | README, plan, log published |
 
 ## 7. Milestones
