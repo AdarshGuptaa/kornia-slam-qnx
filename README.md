@@ -13,6 +13,14 @@ QNX Global Hackathon 2026
 > The 300-frame window is identical across replay rates; full runs diverge
 > through RANSAC, as expected.
 
+## Demo
+
+![Rerun telemetry from the QNX run](docs/img/rerun-demo.jpg)
+
+Live Rerun view of the QNX run: map points, camera trajectory, the current
+EuRoC frame with ORB keypoints, and per-frame latency. The QNX target is
+headless; Rerun runs on the Linux host and receives telemetry over SSH.
+
 ## Why QNX
 
 SLAM has a per-frame deadline. A late pose is a navigation failure, not a slow

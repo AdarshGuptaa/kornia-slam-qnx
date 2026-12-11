@@ -3,6 +3,12 @@
 All numbers are from this repository's runner. Commands are at the bottom of
 each section. The machine-readable table is [`../bench/results.csv`](../bench/results.csv).
 
+![Rerun telemetry from the QNX run](img/rerun-demo.jpg)
+
+Rerun 0.29.2 on the Linux host, fed by the QNX runner over SSH: map points,
+camera trajectory, the current EuRoC frame with ORB keypoints, and per-frame
+latency.
+
 ## Host bring-up — 2026-12-11
 
 Machine: Pop!_OS 24.04, 13th Gen Intel i5-13450HX, 16 threads, 15 GB RAM.
