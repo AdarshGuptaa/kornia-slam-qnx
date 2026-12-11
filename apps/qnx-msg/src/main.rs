@@ -67,6 +67,7 @@ mod imp {
         let request = [0u8; 64];
         let mut reply = [0u8; 64];
         let mut samples = Vec::with_capacity(iters);
+        let mut client_failed = false;
         for _ in 0..iters {
             let start = Instant::now();
             let rc = unsafe {
@@ -80,11 +81,21 @@ mod imp {
             };
             if rc < 0 {
                 eprintln!("qnx-msg: MsgSend failed: {}", std::io::Error::last_os_error());
+                // Unblock the server if it is still in MsgReceive.
+                unsafe { ChannelDestroy(chid) };
+                client_failed = true;
                 break;
             }
             samples.push(start.elapsed().as_secs_f64() * 1e6);
         }
         let _ = server.join();
+        if client_failed {
+            std::process::exit(1);
+        }
+        if samples.is_empty() {
+            eprintln!("qnx-msg: no samples");
+            std::process::exit(1);
+        }
         unsafe {
             ConnectDetach(coid);
             ChannelDestroy(chid);

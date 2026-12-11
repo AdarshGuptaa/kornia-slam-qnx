@@ -407,9 +407,7 @@ fn main() -> Result<()> {
             Err(err) => {
                 decode_errors += 1;
                 errors += 1;
-                if has_schedule {
-                    missed += 1;
-                }
+                missed += 1;
                 let lateness_ms = if has_schedule {
                     Instant::now()
                         .saturating_duration_since(scheduled)
@@ -546,9 +544,7 @@ fn main() -> Result<()> {
             }
             Err(err) => {
                 errors += 1;
-                if has_schedule {
-                    missed += 1;
-                }
+                missed += 1;
                 let output_time = Instant::now();
                 let work_ms = output_time
                     .saturating_duration_since(frame_start)
@@ -562,8 +558,6 @@ fn main() -> Result<()> {
                 } else {
                     0.0
                 };
-                work_times.push(work_ms);
-                process_times.push(process_ms);
                 lateness_times.push(lateness_ms);
                 writeln!(
                     latency,

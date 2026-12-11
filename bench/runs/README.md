@@ -15,14 +15,17 @@ kept, and stress meta/run logs.
 | `qnx-stress/drop-late-30/` | Fixed 30 Hz with `--drop-late` |
 | `fault/` | Drop, blank, and delay latency CSVs |
 
-Each stress directory contains:
+The two `fifo*-verified` directories contain:
 
 - `latency.csv` — frame, scheduled offset, decode, estimator, work, lateness,
   status
 - `traj.txt` — TUM trajectory
-- `meta.txt` — FIFO, priority, hog threads, frames, exit code; `pidin` output
-  for new runs
-- `run.txt` — the runner summary and SSH output when captured
+- `meta.txt` — FIFO, priority, hog threads, frames, exit code
+- `pidin.txt` — hog processes and priorities (new runs)
+- `run.txt` — the runner summary and SSH output
+
+The `drop-late-30` directory has the same files except `pidin.txt` and the hog
+fields; its `meta.txt` records the drop-late flags and counts.
 
 The full-sequence native and 300-frame fault CSVs use the older `total_ms`
 header, which is the same value now called `work_ms`: time after the scheduled
