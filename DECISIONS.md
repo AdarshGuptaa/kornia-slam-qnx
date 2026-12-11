@@ -778,6 +778,7 @@ These were considered and deliberately not chosen.
 | `75d3a9d` | Native pacing, QNX stress, fault injection, IPC benchmarks |
 | `c90c763` | Review fixes: retained artifacts, work/lateness split, RPE |
 | `231561f` | Review follow-up: failure accounting, hog policy, metadata |
+| `2d6d6ea` | Review close-out: failure stats, qnx-msg errors, metadata |
 
 ## Open decisions and next steps
 
