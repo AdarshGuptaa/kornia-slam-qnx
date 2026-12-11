@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/qnx-slam"]
+members = ["apps/qnx-slam", "apps/qnx-hog", "apps/qnx-msg"]
 
 [workspace.package]
 version = "0.1.0"

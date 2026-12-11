@@ -33,7 +33,12 @@ pub enum Event<'a> {
         p: [f64; 3],
         /// Camera-to-world quaternion, xyzw.
         q: [f64; 4],
+        /// Estimator time around `process_image`.
         ms: f64,
+        /// End-to-end time from the scheduled frame start.
+        total_ms: f64,
+        /// Output time minus the scheduled arrival; zero when unpaced.
+        lateness_ms: f64,
         status: &'a str,
         kf: usize,
     },
@@ -45,11 +50,14 @@ pub enum Event<'a> {
     Summary {
         frames: usize,
         errors: usize,
-        misses: usize,
+        missed: usize,
+        proc_misses: usize,
+        sensor_hz: f64,
         p50: f64,
         p95: f64,
         p99: f64,
         max: f64,
+        rss_kb: Option<i64>,
     },
 }
 
@@ -111,6 +119,8 @@ mod tests {
             p: [1.0, 2.0, 3.0],
             q: [0.0, 0.0, 0.0, 1.0],
             ms: 4.5,
+            total_ms: 6.0,
+            lateness_ms: 0.5,
             status: "Tracked",
             kf: 40,
         });
@@ -119,6 +129,7 @@ mod tests {
         assert_eq!(value["i"], 42);
         assert_eq!(value["status"], "Tracked");
         assert_eq!(value["p"][2], 3.0);
+        assert_eq!(value["total_ms"], 6.0);
     }
 
     #[test]
@@ -141,15 +152,19 @@ mod tests {
         tel.send(&Event::Summary {
             frames: 300,
             errors: 0,
-            misses: 1,
+            missed: 0,
+            proc_misses: 1,
+            sensor_hz: 20.0,
             p50: 24.0,
             p95: 34.2,
             p99: 37.2,
             max: 40.2,
+            rss_kb: Some(64_000),
         });
         let value: serde_json::Value = serde_json::from_slice(&buf).unwrap();
         assert_eq!(value["t"], "summary");
-        assert_eq!(value["misses"], 1);
+        assert_eq!(value["missed"], 0);
+        assert_eq!(value["sensor_hz"], 20.0);
     }
 
     #[test]
@@ -171,6 +186,8 @@ mod tests {
             p: [0.0; 3],
             q: [0.0, 0.0, 0.0, 1.0],
             ms: 1.0,
+            total_ms: 1.2,
+            lateness_ms: 0.0,
             status: "Tracked",
             kf: 0,
         });
@@ -179,11 +196,14 @@ mod tests {
         tel.send(&Event::Summary {
             frames: 0,
             errors: 0,
-            misses: 0,
+            missed: 0,
+            proc_misses: 0,
+            sensor_hz: 0.0,
             p50: 0.0,
             p95: 0.0,
             p99: 0.0,
             max: 0.0,
+            rss_kb: None,
         });
     }
 }

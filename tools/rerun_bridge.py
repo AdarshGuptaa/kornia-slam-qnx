@@ -132,6 +132,10 @@ class Bridge:
             rr.LineStrips3D([np.asarray(self.trajectory, dtype=np.float32)]),
         )
         rr.log("timing/process_ms", rr.Scalars(float(event["ms"])))
+        if "total_ms" in event:
+            rr.log("timing/total_ms", rr.Scalars(float(event["total_ms"])))
+        if "lateness_ms" in event:
+            rr.log("timing/lateness_ms", rr.Scalars(float(event["lateness_ms"])))
         rr.log("status", rr.TextLog(str(event.get("status", ""))))
 
         if self.frame_paths and 0 <= idx < len(self.frame_paths):

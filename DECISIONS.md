@@ -605,6 +605,127 @@ what changed, but why the current shape is the way it is.
 
 ---
 
+### I. Native pacing and QNX experiments
+
+#### D-034 — Native EuRoC is 20 Hz; 25/30 Hz are stress
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** EuRoC cam0 timestamps are 50 ms apart. The first benchmark used
+  `--rate 25` and `--rate 30` as if they were the dataset rate. They are
+  1.25× and 1.5× stress replays. Fixed-rate pacing without dropping late
+  frames also accumulates lateness after one overrun.
+- **Decision:** Make `--pace timestamps` the native mode and use 20 Hz as the
+  headline. Keep 25/30 Hz as explicitly labelled stress runs. Do not drop late
+  frames by default; `--drop-late` is available for a real-time variant.
+- **Alternatives:** Keep 25 Hz as the headline; use only fixed rate; use the
+  upstream app's `--pace-timestamps` instead of the runner.
+- **Why:** The sensor rate is 20 Hz. A 25 Hz result answers a stress question,
+  not the native-deadline question.
+- **Consequences:** The native table is 20 Hz. The 25/30 rows are stress and
+  must not be described as the EuRoC rate. The fixed-rate `missed` count
+  includes accumulated lateness; `proc_misses` isolates estimator cost.
+
+#### D-035 — Measure end-to-end deadline, not only estimator time
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The old `process_ms` wrapped only `SlamSystem::process_image`.
+  It excluded PNG decode, resize, and trajectory output. The old `misses`
+  compared that partial time to the period, so it could report a clean run
+  while the full frame loop was late.
+- **Decision:** Record `decode_ms`, `process_ms`, `total_ms`, and
+  `lateness_ms`. `missed` means output more than one period after scheduled
+  arrival. Keep `proc_misses` as the estimator-only metric.
+- **Alternatives:** Keep the old metric; measure only wall-clock wall time;
+  use upstream's latency report.
+- **Why:** A deadline belongs to the whole frame, not one function. The new
+  metric changes the QNX 30 Hz result from 319 process misses to 2401
+  end-to-end misses, which is the honest stress picture.
+- **Consequences:** Higher and more credible missed counts. The latency CSV
+  changed shape; docs and scripts use the new columns.
+
+#### D-036 — `mlockall` is a flag, not an unconditional default
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** A real-time loop should not take page faults mid-frame. QNX and
+  Linux both expose `mlockall`. On QNX, `getrusage(ru_maxrss)` is not
+  populated, so the runner cannot report RSS there.
+- **Decision:** Add `--mlockall`; report Linux RSS; print `n/a` on QNX and use
+  `pidin -p qnx-slam memory` for a code/data/stack snapshot.
+- **Alternatives:** Always lock memory; no memory metric; parse `/proc`.
+- **Why:** Locking is correct for production but requires a memory-lock
+  ability and can fail; a flag keeps normal runs flexible.
+- **Consequences:** `mlockall` succeeds on the QNX root VM and the Linux host.
+  No measurable win without memory pressure, so it is documented as a
+  configuration improvement, not a benchmark win.
+
+#### D-037 — Fault injection belongs in the runner
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** Sensor dropout and corrupted frames are normal failure modes.
+  They must be tested without editing the dataset or the estimator.
+- **Decision:** Add `--drop-every`, `--blank-every`, `--delay-every`,
+  `--delay-ms`, and `--drop-late`.
+- **Alternatives:** External scripts that rewrite `data.csv`; a separate fault
+  proxy; no fault tests.
+- **Why:** The flags are deterministic, small, and keep the same dataset and
+  binary. They exercise the real timestamp gaps and black frames.
+- **Consequences:** QNX 300-frame native: drop → 1 missed, blank → 0 missed,
+  100 ms delay every 50th → 23 missed. The estimator recovered from drop and
+  blank; delay showed directly in lateness.
+
+#### D-038 — Prove `SCHED_FIFO` with a QNX CPU hog
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** A port that runs only when idle does not demonstrate the QNX
+  value. The claim needs a controlled load and a comparison.
+- **Decision:** Add `apps/qnx-hog` (multi-thread busy loop at default
+  priority), `scripts/qnx-stress.sh`, and run the SLAM loop with and without
+  `SCHED_FIFO`.
+- **Alternatives:** Use host-side load; shell busy loops; no stress test.
+- **Why:** It isolates QNX scheduler behavior from host load and uses the same
+  binary, dataset, rate, and frame count on both sides.
+- **Consequences:** 4 hog threads: no FIFO → 300/300 missed, p50 151.2 ms;
+  FIFO 20 → 0/300 missed, p50 30.6 ms. This is the strongest QNX-specific
+  result. The hog is a busy-spin shortcut, not a power benchmark.
+
+#### D-039 — Measure QNX message passing directly
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** A real robot would split sensor replay and SLAM into processes.
+  The QNX IPC cost is part of that design.
+- **Decision:** Add `apps/qnx-msg`, a 64-byte `MsgSend` / `MsgReceive` /
+  `MsgReply` round-trip benchmark.
+- **Alternatives:** Integrate the split into the SLAM runner now; use TCP;
+  cite QNX docs only.
+- **Why:** It is small, QNX-native, and gives a measured number without
+  destabilising the working SLAM path.
+- **Consequences:** 10,000 iterations: p50 3.97 µs, p99 7.68 µs. The full
+  replay/SLAM process split is still future work.
+
+#### D-040 — Scope the “all QNX improvements” pass honestly
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The request was to do all QNX-specific improvements. A resource
+  manager, priority-inheritance test, hypervisor demo, real hardware, and a
+  Windows row are all valuable but not feasible in one pass.
+- **Decision:** This pass covers native pacing, end-to-end metrics, mlockall,
+  fault injection, CPU-hog stress, and message-passing latency. Resource
+  manager, priority inheritance, hypervisor, and hardware remain documented
+  next steps.
+- **Alternatives:** Attempt everything and risk the working port; ignore the
+  missing pieces.
+- **Why:** Depth on the real-time path is more valuable than a half-built
+  resource manager.
+- **Consequences:** The README and `docs/results.md` state what is measured
+  and what is not. The review subagent is asked to check for overclaims.
+
 ## Rejected options
 
 These were considered and deliberately not chosen.
@@ -625,7 +746,10 @@ These were considered and deliberately not chosen.
 | Copy only cam0 to the VM | Would fit inodes, but limits future datasets; 20k inodes is cleaner |
 | Port ORB-SLAM3/Basalt/OpenVINS | Out of scope for the four-day window |
 | Claim QNX is faster than Linux | QNX is virtualized; the honest claim is determinism |
-| 30 Hz-only demo | Keyframe bursts cause too many misses; 25 Hz is the honest profile |
+| Run 25 Hz as the native EuRoC evaluation | EuRoC cam0 is 20 Hz; 25/30 Hz are stress replays |
+| Keep process-only `misses` | Excludes decode and output; end-to-end lateness is the deadline |
+| Always-on `mlockall` | Needs a memory-lock ability; a flag is safer |
+| Integrate message passing into SLAM now | Deferred; the microbenchmark measures the path without destabilising the runner |
 
 ## Commit map
 
@@ -648,7 +772,11 @@ These were considered and deliberately not chosen.
 | Windows benchmark | Runner is portable; no MSVC run yet | Install Rust MSVC on the Windows partition and run the same 300/2912-frame window |
 | Stereo/IMU/VIO | Runner is monocular only | Extend the runner or use the upstream app on the host |
 | Second sequence | Only `V1_01_easy` downloaded | Fetch `MH_01_easy` from a mirror or the 12 GB Machine Hall archive |
-| Stress test | `SCHED_FIFO` works; no CPU hog yet | Run 25 Hz with a QNX busy loop at lower priority and compare misses |
+| Stress test | 4-hog FIFO vs no-FIFO measured | Add a priority-inheritance test and a QNX resource manager |
+| Resource manager | Not implemented | `/dev/slam` exposing pose to other QNX processes |
+| Priority inheritance | Not tested | A low-priority lock holder vs the tracker, with and without `PTHREAD_PRIO_INHERIT` |
+| Hypervisor | Not implemented | SLAM VM beside a safety-controller VM |
+| Real hardware | Not available | Raspberry Pi 5 QNX BSP + camera/IMU |
 | Upstream PRs | Two local patches | Send `getrandom 0.3.4` and `atomic-wait 1.1.0` QNX patches upstream |
 | Video and Devpost | Not recorded | Record <3 minutes, write the submission text, submit before 2026-12-15 14:00 EST |
 | Collaborator | Repo is public; no collaborator added | Add the GitHub username and agree on branch ownership |

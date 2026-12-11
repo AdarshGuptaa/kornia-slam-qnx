@@ -21,3 +21,32 @@ pub fn set_realtime_priority(priority: i32) -> std::io::Result<()> {
     let _ = priority;
     Ok(())
 }
+
+/// Lock the current and future pages of this process into RAM.
+///
+/// A real-time loop must not take a page fault in the middle of a frame.
+/// QNX and Linux both implement `mlockall`; the QNX process needs the memory
+/// locking ability, which the root VM user has.
+pub fn lock_memory() -> std::io::Result<()> {
+    #[cfg(unix)]
+    unsafe {
+        if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+
+    Ok(())
+}
+
+/// Peak resident set size in KiB, when the platform reports it.
+pub fn max_rss_kb() -> Option<i64> {
+    #[cfg(unix)]
+    unsafe {
+        let mut usage: libc::rusage = std::mem::zeroed();
+        if libc::getrusage(libc::RUSAGE_SELF, &mut usage) == 0 && usage.ru_maxrss > 0 {
+            return Some(usage.ru_maxrss as i64);
+        }
+    }
+
+    None
+}

@@ -229,6 +229,65 @@ mkqnximage ... --data-inodes=20000 --data-size=4000
 `scripts/build-vm.sh` now passes `--data-inodes=20000` by default. The full
 dataset then copied cleanly (2.0 GB, 2912 cam0 frames).
 
+## 2026-12-12 — native pacing, QNX stress, faults, IPC
+
+### Pacing and metrics
+
+EuRoC cam0 is 20 Hz (all `V1_01_easy` deltas round to 50 ms). The earlier
+`--rate 25` runs were 1.25× stress replays, not the native sensor rate, and
+`process_ms` excluded decode.
+
+- Added `--pace timestamps`: sleep until each source timestamp.
+- Added end-to-end metrics: `decode_ms`, `process_ms`, `total_ms`,
+  `lateness_ms`, `missed`, `proc_misses`.
+- `missed` means the pose output is more than one period after the scheduled
+  arrival; `proc_misses` is estimator time alone over the period.
+- Default rate is now 20 Hz. Fixed 25/30 Hz remains available as stress.
+
+### QNX real-time additions
+
+- `--mlockall` locks current and future pages; `rt::lock_memory`.
+- `rt::max_rss_kb` reports Linux RSS; QNX `getrusage` leaves `ru_maxrss` at 0,
+  so the summary prints `n/a`.
+- Fault injection: `--drop-every`, `--blank-every`, `--delay-every`,
+  `--delay-ms`.
+- `apps/qnx-hog`: multi-thread busy loop at the default priority.
+- `scripts/qnx-stress.sh`: deploy both binaries, run the hog, run SLAM with or
+  without `SCHED_FIFO`, then `slay` the hog.
+- `apps/qnx-msg`: 64-byte `MsgSend` / `MsgReceive` / `MsgReply` round-trip
+  benchmark.
+
+### Verified
+
+Native 20 Hz, full 2912 frames:
+
+| Platform | Missed | p50 total | p99 total | ATE SE(3) |
+|---|---:|---:|---:|---:|
+| Linux | 2 | 25.0 ms | 37.2 ms | 1.282 m |
+| QNX | 12 | 30.5 ms | 46.5 ms | 1.498 m |
+
+QNX stress, 300 native frames:
+
+| Load | Missed | p50 total | p99 total |
+|---|---:|---:|---:|
+| 4 hogs, `SCHED_FIFO` 20 | 0 | 30.6 ms | 46.6 ms |
+| 4 hogs, no `SCHED_FIFO` | 300 | 151.2 ms | 261.3 ms |
+
+Fault injection, 300 native frames: drop every 50th → 1 missed; blank every
+50th → 0 missed; delay every 50th by 100 ms → 23 missed.
+
+`qnx-msg`, 10,000 iterations, 64 bytes: p50 3.97 µs, p99 7.68 µs.
+
+Memory: Linux full-sequence RSS 99.7 MB. QNX `pidin -p qnx-slam memory` during
+a run: code 10 MB, data 5.4 MB, stack 512 KB–2 MB per thread, 6 threads.
+
+Full tables: `docs/results.md`, `bench/results.csv`, `bench/qnx-msg.csv`.
+
+### Still out of scope
+
+Resource manager (`/dev/slam`), priority-inheritance test, hypervisor demo,
+real camera/IMU, Raspberry Pi, Windows row, stereo/IMU/VIO.
+
 ## Template for later entries
 
 ```

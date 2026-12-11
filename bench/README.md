@@ -1,56 +1,66 @@
 # Benchmarks
 
-This directory holds the benchmark protocol and the result tables. The plan is
-in [`../PORTINGPLAN.md`](../PORTINGPLAN.md); current numbers are in
-[`results.csv`](results.csv) and [`../docs/results.md`](../docs/results.md).
+This directory holds the benchmark protocol and result tables. The plan is in
+[`../PORTINGPLAN.md`](../PORTINGPLAN.md); current numbers are in
+[`results.csv`](results.csv), [`qnx-msg.csv`](qnx-msg.csv), and
+[`../docs/results.md`](../docs/results.md).
 
-Current QNX config: QNX 8.0.0, QEMU 7.2.22 with KVM, 4 vCPU, 2 GB, vCPUs
-pinned to host CPUs 4–11, `SCHED_FIFO` priority 10.
+Current QNX config: QNX 8.0.0, QEMU 7.2.22 with KVM, 4 vCPU, 2 GB, vCPUs pinned
+to host CPUs 4–11, `SCHED_FIFO` priority 10, `mlockall`, root.
 
 ## Questions
 
-1. **Port correctness.** Does QNX produce the same trajectory as Linux and
-   Windows on the same EuRoC window?
-2. **Deadline behaviour.** At 30 Hz, how many frames miss the 33.3 ms budget,
-   and what are p50/p95/p99/max, with and without a CPU hog?
-3. **Pipeline comparison.** How do monocular `OrbSlam`, stereo `OrbSlam`,
-   stereo+IMU `Vio`, and loop-closing `OrbSlam` compare on the same sequence?
-4. **External context.** How do the numbers sit against Basalt (upstream
-   `STATUS.md`) and ORB-SLAM3 (paper)? Literature only, clearly labelled.
+1. **Native deadline.** EuRoC cam0 is 20 Hz. At the source timestamp cadence,
+   how many frames miss the 50 ms end-to-end deadline?
+2. **Stress.** At fixed 25/30 Hz, how does the system behave with and without
+   `SCHED_FIFO` under CPU load?
+3. **Robustness.** What happens after a dropped, blank, or delayed frame?
+4. **Accuracy.** ATE SE(3)/Sim(3), tracked percentage, and RPE across Linux
+   and QNX.
+5. **QNX-specific.** Message-passing latency, memory locking, process memory.
+6. **External context.** Basalt from upstream `STATUS.md`, ORB-SLAM3 paper.
+   Literature only, clearly labelled.
 
 ## Matrix
 
 | Platform | Build | Binary | Sequences |
 |---|---|---|---|
-| QNX 8.0 QEMU x86_64 | `scripts/qnx-build.sh` | `qnx-slam` | MH_01, V1_01 |
-| Linux bare metal | `cargo build --release` | `qnx-slam`, upstream app | MH_01, MH_03, V1_01, V2_03 |
-| Windows 11 bare metal | `cargo build --release` | `qnx-slam`, upstream app | same |
+| QNX 8.0 QEMU x86_64 | `scripts/qnx-build.sh` | `qnx-slam`, `qnx-hog`, `qnx-msg` | V1_01 |
+| Linux bare metal | `cargo build --release` | `qnx-slam` | V1_01 |
+| Windows 11 bare metal | `cargo build --release` | `qnx-slam` | pending |
 
 ## Metrics
 
-- ATE SE(3) RMSE (metres), RPE 1 s and 10 s.
-- Run wall time.
-- Per-frame process time: p50, p95, p99, max.
-- Deadline misses at 30 Hz.
-- CPU time per image where available.
+- `missed`: pose output more than one source period after scheduled arrival.
+- `proc_misses`: estimator time alone more than one period.
+- `p50/p95/p99/max total`: decode + track + write.
+- `p50/p99 proc`: estimator only.
+- ATE SE(3) RMSE, Sim(3), tracked %, RPE 1 s / 10 s.
+- Fault counts: dropped, blank, delayed.
+- `qnx-msg`: `MsgSend` / `MsgReceive` round-trip p50/p95/p99.
+- Linux RSS; QNX `pidin` code/data/stack.
 
-Three measured runs after one warm-up; report the median. Keep one
-machine-readable `results.csv`.
+Three runs after one warm-up when time allows; report medians. The current full
+sequence table is one run per cell.
 
 ## Protocol
 
+- Native: `--pace timestamps`, 50 ms budget.
+- Stress: `--pace fixed --rate 25/30`, no late-frame dropping; label the
+  accumulated-lateness effect.
 - Same commit SHA, config, dataset, and frame window on every platform.
 - Record `uname -a`, CPU model, RAM, QEMU version, Rust version, and QNX SDP
-  version next to the results.
-- QNX: 4 vCPU, 4 GB, KVM, QEMU pinned with `taskset`.
-- Stress run: one CPU hog per core other than the SLAM core.
-- Score with `evo` or upstream `scripts/eval/evaluate.py`.
+  version with the results.
+- QNX: 4 vCPU, 2 GB, KVM, QEMU pinned with `taskset`/Docker cpuset.
+- Stress: `scripts/qnx-stress.sh` with 4 hog threads, `FIFO=1/0`.
+- Fault injection: `--drop-every`, `--blank-every`, `--delay-every`.
+- Score with `evo` or `bench/evaluate.py`.
 - Store runs under `bench/<platform>/<pipeline>/<sequence>/run-<n>/`.
 
 ## Fairness
 
-QNX runs in QEMU. Linux and Windows can run bare metal. Do not present raw
-wall time as a QNX speed claim. The defensible claims are:
+QNX runs in QEMU. Linux can run bare metal. Do not present raw wall time as a
+QNX speed claim. The defensible claims are:
 
 - accuracy parity across platforms;
 - bounded lateness and fewer deadline misses under load;

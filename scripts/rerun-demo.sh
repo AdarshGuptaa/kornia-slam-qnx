@@ -65,10 +65,11 @@ ssh "${ssh_opts[@]}" "root@$ip" \
   "cd /data/home/root/bin && ./qnx-slam \
      --data /data/euroc/V1_01_easy \
      --max-frames ${MAX_FRAMES:-300} \
-     --rate ${RATE:-25} \
+     --pace timestamps \
      --scale 0.5 \
      --keypoints 400 \
      --sched-fifo \
+     --mlockall \
      --telemetry \
      --telemetry-keypoints \
      --telemetry-map" \

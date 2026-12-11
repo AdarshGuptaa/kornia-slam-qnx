@@ -1666,6 +1666,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnx-hog"
+version = "0.1.0"
+
+[[package]]
+name = "qnx-msg"
+version = "0.1.0"
+
+[[package]]
 name = "qnx-slam"
 version = "0.1.0"
 dependencies = [
