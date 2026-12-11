@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Run the QNX SLAM loop under a CPU hog, with or without SCHED_FIFO.
 #
+# Each run keeps its own latency/trajectory files on the target and copies
+# them under bench/runs/qnx-stress/fifo-<0|1>/ on the host.
+#
 # Environment:
 #   FIFO=1|0          request SCHED_FIFO on the SLAM process (default 1)
-#   PRIORITY=20       SLAM priority; the hog stays at the default 10
+#   PRIORITY=20       SLAM priority; the hog runs SCHED_RR 10
 #   HOG_THREADS=4     busy-spin threads
-#   HOG_SECONDS=60    hog lifetime
 #   FRAMES=300        SLAM frames
+#   RUN_ID=...        artifact directory suffix (default timestamp)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -22,6 +25,10 @@ key=${SSH_KEY:-$HOME/.ssh/id_ed25519}
 known_hosts=${QNX_KNOWN_HOSTS:-$target_dir/local/known_hosts}
 slam=target/x86_64-pc-qnx/release/qnx-slam
 hog=target/x86_64-pc-qnx/release/qnx-hog
+fifo=${FIFO:-1}
+tag="fifo${fifo}"
+run_id=${RUN_ID:-$(date +%Y%m%d-%H%M%S)}
+out_dir="bench/runs/qnx-stress/${tag}-${run_id}"
 
 ssh_opts=(
   -o BatchMode=yes
@@ -47,19 +54,36 @@ for bin in "$slam" "$hog"; do
   fi
 done
 
+mkdir -p "$out_dir"
 ntox86_64-strip -o /tmp/qnx-slam "$slam"
 ntox86_64-strip -o /tmp/qnx-hog "$hog"
-ssh "${ssh_opts[@]}" "root@$ip" "mkdir -p /data/home/root/bin"
+ssh "${ssh_opts[@]}" "root@$ip" \
+  "mkdir -p /data/home/root/bin; rm -f /data/home/root/bin/qnx-slam /data/home/root/bin/qnx-hog"
 scp -q "${scp_opts[@]}" /tmp/qnx-slam /tmp/qnx-hog "root@$ip:/data/home/root/bin/"
 
+hog_ssh=
+cleanup() {
+  if [ -n "${hog_ssh:-}" ]; then
+    kill "$hog_ssh" 2>/dev/null || true
+  fi
+  ssh "${ssh_opts[@]}" "root@$ip" "slay -f qnx-hog" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# Infinite hog; the trap kills it even if the SLAM run fails.
 ssh "${ssh_opts[@]}" "root@$ip" \
-  "cd /data/home/root/bin && ./qnx-hog ${HOG_THREADS:-4} ${HOG_SECONDS:-60}" \
+  "cd /data/home/root/bin && ./qnx-hog ${HOG_THREADS:-4} 0" \
   >/dev/null 2>&1 &
 hog_ssh=$!
 sleep 2
 
+if ! ssh "${ssh_opts[@]}" "root@$ip" "pidin | grep qnx-hog | grep -v grep" >/dev/null; then
+  echo "qnx-hog is not running; refusing to record an unloaded stress result" >&2
+  exit 1
+fi
+
 fifo_args=()
-if [ "${FIFO:-1}" = 1 ]; then
+if [ "$fifo" = 1 ]; then
   fifo_args=(--sched-fifo --priority "${PRIORITY:-20}")
 fi
 
@@ -72,11 +96,26 @@ QNX_HOST_IP="$ip" QNX_PORT="$port" QNX_TARGET_DIR="$target_dir" \
   --scale 0.5 \
   --keypoints 400 \
   "${fifo_args[@]}" \
-  --trajectory-out /data/traj-stress-qnx.txt \
-  --latency-out /data/latency-stress-qnx.csv
-rc=$?
+  --trajectory-out "/data/traj-stress-${tag}.txt" \
+  --latency-out "/data/latency-stress-${tag}.csv" \
+  2>&1 | tee "$out_dir/run.txt"
+rc=${PIPESTATUS[0]}
 set -e
 
-kill "$hog_ssh" 2>/dev/null || true
-ssh "${ssh_opts[@]}" "root@$ip" "slay -f qnx-hog" 2>/dev/null || true
+scp -q "${scp_opts[@]}" \
+  "root@$ip:/data/latency-stress-${tag}.csv" "$out_dir/latency.csv"
+scp -q "${scp_opts[@]}" \
+  "root@$ip:/data/traj-stress-${tag}.txt" "$out_dir/traj.txt"
+
+{
+  echo "date=$(date -Is)"
+  echo "fifo=$fifo"
+  echo "priority=${PRIORITY:-20}"
+  echo "hog_threads=${HOG_THREADS:-4}"
+  echo "hog_policy=SCHED_RR"
+  echo "frames=${FRAMES:-300}"
+  echo "pace=timestamps"
+  echo "rc=$rc"
+} >"$out_dir/meta.txt"
+
 exit "$rc"

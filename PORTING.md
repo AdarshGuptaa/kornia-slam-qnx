@@ -190,7 +190,9 @@ are the upstream candidates.
 - Added `tools/rerun_bridge.py`, `tools/test_rerun_bridge.py`,
   `scripts/rerun-demo.sh`, and `scripts/test-telemetry.sh`.
 - The bridge runs Rerun on the host; QNX has no Rerun dependency and no display.
-- A broken telemetry pipe disables telemetry; it does not stop SLAM.
+- A broken telemetry pipe disables telemetry; it does not stop SLAM. A slow
+  reader can backpressure the synchronous writer; a bounded telemetry thread
+  is production follow-up.
 
 Tests:
 
@@ -200,21 +202,12 @@ python -m unittest tools.test_rerun_bridge   # 4 passed
 scripts/test-telemetry.sh       # cargo + python + 10-frame pipe
 ```
 
-### Full-sequence benchmark
+### Full-sequence benchmark (superseded)
 
-Full EuRoC `V1_01_easy`, 2912 frames, monocular `OrbSlam`, no loop closure,
-`--scale 0.5 --keypoints 400`.
-
-| Platform | Rate | Late | p50 | p95 | ATE SE(3) | Tracked |
-|---|---:|---:|---:|---:|---:|---:|
-| Linux | 25 Hz | 0 | 19.8 ms | 26.8 ms | 1.282 m | 95.57 % |
-| Linux | 30 Hz | 8 | 18.0 ms | 25.3 ms | 1.535 m | 92.24 % |
-| QNX | 25 Hz | 22 | 23.9 ms | 34.6 ms | 1.543 m | 92.79 % |
-| QNX | 30 Hz | 319 | 26.0 ms | 36.2 ms | 1.353 m | 95.54 % |
-
-The QNX 30 Hz run scores better than the 25 Hz run because the asynchronous
-map and RANSAC made different choices; it is not a scheduling effect. Full
-runs diverge after a few hundred frames.
+The first full table used fixed 25/30 Hz and the old process-only `Late`
+metric. It is superseded by the native 20 Hz / end-to-end section above; the
+old table was removed to avoid conflicting claims. Current numbers:
+`docs/results.md` and `bench/results.csv`.
 
 ### VM inode limit
 
@@ -238,8 +231,8 @@ EuRoC cam0 is 20 Hz (all `V1_01_easy` deltas round to 50 ms). The earlier
 `process_ms` excluded decode.
 
 - Added `--pace timestamps`: sleep until each source timestamp.
-- Added end-to-end metrics: `decode_ms`, `process_ms`, `total_ms`,
-  `lateness_ms`, `missed`, `proc_misses`.
+- Added end-to-end metrics: `decode_ms`, `process_ms`, `work_ms` (originally
+  `total_ms`), `lateness_ms`, `missed`, `proc_misses`.
 - `missed` means the pose output is more than one period after the scheduled
   arrival; `proc_misses` is estimator time alone over the period.
 - Default rate is now 20 Hz. Fixed 25/30 Hz remains available as stress.
@@ -261,23 +254,24 @@ EuRoC cam0 is 20 Hz (all `V1_01_easy` deltas round to 50 ms). The earlier
 
 Native 20 Hz, full 2912 frames:
 
-| Platform | Missed | p50 total | p99 total | ATE SE(3) |
-|---|---:|---:|---:|---:|
-| Linux | 2 | 25.0 ms | 37.2 ms | 1.282 m |
-| QNX | 12 | 30.5 ms | 46.5 ms | 1.498 m |
+| Platform | Missed | p50 work | p99 work | p99 late | ATE SE(3) |
+|---|---:|---:|---:|---:|---:|
+| Linux | 2 | 25.0 ms | 37.2 ms | 37.4 ms | 1.282 m |
+| QNX | 12 | 30.5 ms | 46.5 ms | 47.4 ms | 1.498 m |
 
 QNX stress, 300 native frames:
 
-| Load | Missed | p50 total | p99 total |
-|---|---:|---:|---:|
-| 4 hogs, `SCHED_FIFO` 20 | 0 | 30.6 ms | 46.6 ms |
-| 4 hogs, no `SCHED_FIFO` | 300 | 151.2 ms | 261.3 ms |
+| Load | Missed | p50 work | p99 work | p50 late | p99 late |
+|---|---:|---:|---:|---:|---:|
+| 4 hogs, `SCHED_FIFO` 20 | 1 | 30.3 ms | 46.7 ms | 30.6 ms | 47.0 ms |
+| 4 hogs, no `SCHED_FIFO` | 300 | 151.0 ms | 288.4 ms | 11.5 s | 30.5 s |
 
 Fault injection, 300 native frames: drop every 50th → 1 missed; blank every
 50th → 0 missed; delay every 50th by 100 ms → 23 missed.
 
-`qnx-msg`, 10,000 iterations, 64 bytes: p50 3.97–4.01 µs, p99 7.68–8.02 µs
-across two runs; one run had a 677 µs outlier, the other 28 µs max.
+`qnx-msg`, same-process 64-byte round trip, 10,000 iterations: p50
+3.97–4.01 µs, p99 7.68–8.02 µs across two runs; one run had a 677 µs outlier,
+the other 28 µs max.
 
 Memory: Linux full-sequence RSS 99.7 MB. QNX `pidin -p qnx-slam memory` during
 a run: code 10 MB, data 5.4 MB, stack 512 KB–2 MB per thread, 6 threads.

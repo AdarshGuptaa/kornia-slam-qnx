@@ -52,7 +52,7 @@ trap 'rm -rf "$tmp"' EXIT
 name=$(basename "$bin")
 ntox86_64-strip -o "$tmp/$name" "$bin" 2>/dev/null || cp "$bin" "$tmp/$name"
 
-ssh "${ssh_opts[@]}" "$user@$ip" "mkdir -p $remote_dir"
+ssh "${ssh_opts[@]}" "$user@$ip" "mkdir -p $remote_dir; rm -f $remote_dir/$name"
 scp -q "${scp_opts[@]}" "$tmp/$name" "$user@$ip:$remote_dir/$name"
 args=
 if [ "$#" -gt 0 ]; then

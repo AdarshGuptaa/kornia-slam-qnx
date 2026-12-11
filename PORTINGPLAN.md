@@ -147,7 +147,8 @@ QNX.
 
 ### Day 2 — 2026-12-13
 
-- `SCHED_FIFO` tracking thread at 30 Hz; per-frame latency CSV.
+- `SCHED_FIFO` tracking thread at native 20 Hz; 25/30 Hz stress; per-frame
+  work and lateness CSV.
 - Stress test: background CPU load; deadline misses.
 - Optional: split replay and SLAM into two QNX processes over a channel with a
   shared-memory frame buffer.
@@ -173,8 +174,8 @@ Exit criterion: three-platform accuracy table and pipeline comparison.
 
 1. Does the QNX port preserve accuracy? Compare ATE/RPE with Linux and Windows
    on the same sequence and frame window.
-2. Does QNX meet 30 Hz deadlines under load? Report p50/p95/p99 and deadline
-   misses with and without a CPU hog.
+2. Does QNX meet the native 20 Hz deadline under load? Report p50/p95/p99,
+   lateness, and missed deadlines with and without a CPU hog.
 3. How do kornia-slam pipelines compare? Mono OrbSlam, stereo OrbSlam,
    stereo+IMU Vio.
 4. How does it compare with published systems? Basalt numbers from upstream
@@ -184,19 +185,20 @@ Exit criterion: three-platform accuracy table and pipeline comparison.
 
 | Platform | Build | Binary | Sequences | Notes |
 |---|---|---|---|---|
-| QNX 8.0 QEMU x86_64 | cross | `apps/qnx-slam` | MH_01, V1_01 | 4 vCPU, 4 GB, KVM, `SCHED_FIFO` |
-| Linux (Pop!_OS 24.04) | native | `apps/qnx-slam` + upstream app | MH_01, MH_03, V1_01, V2_03 | bare metal, same CPU |
+| QNX 8.0 QEMU x86_64 | cross | `apps/qnx-slam` | V1_01 | 4 vCPU, 2 GB, KVM, `SCHED_FIFO` |
+| Linux (Pop!_OS 24.04) | native | `apps/qnx-slam` | V1_01 | bare metal, same CPU |
 | Windows 11 | native MSVC | `apps/qnx-slam` + upstream app | same | bare metal, same CPU |
 
 Sequences are EuRoC MAV. Use the same start frame and frame count on every
-platform. The default demo is MH_01_easy, monocular cam0.
+platform. The current demo is V1_01_easy, monocular cam0; MH_01 is next.
 
 ### 8.3 Metrics
 
 - ATE SE(3) RMSE in metres (scale fixed); RPE 1 s and 10 s.
 - Wall time for the run.
-- Per-frame process time: p50, p95, p99, max.
-- Deadline misses at 30 Hz (frame process time > 33.3 ms).
+- Per-frame work and lateness: p50, p95, p99, max.
+- `missed` (lateness > period) and `proc_misses` (estimator > period), native
+  20 Hz and stress 25/30 Hz.
 - CPU time per image (user + system), where available.
 - Three measured runs after one warm-up; report median.
 
@@ -208,8 +210,8 @@ platform. The default demo is MH_01_easy, monocular cam0.
 - Pin the QEMU process with `taskset`; stop other heavy work during runs.
 - QNX: `mkqnximage --type=qemu --arch=x86_64 --data-size=4000`; verify
   `-enable-kvm` in the generated QEMU command.
-- Stress run: one CPU hog per host core except the SLAM thread; same load on
-  QNX and Linux. Windows: equivalent burner.
+- Stress run: four `qnx-hog` busy-spin threads; verify the hog is running
+  before recording the result. Windows: equivalent burner.
 - Accuracy: `evo` (or upstream `scripts/eval/evaluate.py`) on the TUM file.
 - Output layout: `bench/<platform>/<pipeline>/<sequence>/run-<n>/`.
 - Keep `bench/results.csv` as the single machine-readable table.

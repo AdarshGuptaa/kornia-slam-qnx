@@ -10,3 +10,6 @@ description = "CPU hog for QNX scheduling experiments"
 publish = false
 
 [dependencies]
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

@@ -43,7 +43,8 @@ scp_opts=(
 )
 
 ntox86_64-strip -o /tmp/qnx-msg "$bin"
-ssh "${ssh_opts[@]}" "root@$ip" "mkdir -p /data/home/root/bin"
+ssh "${ssh_opts[@]}" "root@$ip" \
+  "mkdir -p /data/home/root/bin; rm -f /data/home/root/bin/qnx-msg"
 scp -q "${scp_opts[@]}" /tmp/qnx-msg "root@$ip:/data/home/root/bin/"
 exec ssh "${ssh_opts[@]}" "root@$ip" \
   "cd /data/home/root/bin && ./qnx-msg ${ITERS:-10000}"

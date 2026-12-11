@@ -468,14 +468,16 @@ what changed, but why the current shape is the way it is.
 - **Context:** A full production design would put telemetry on its own thread
   with a bounded queue so a slow link cannot block SLAM.
 - **Decision:** For the demo, write JSON synchronously from the main loop. A
-  broken pipe disables telemetry instead of failing the run. Map points are
-  capped at 5,000 and sent on keyframes.
+  broken pipe disables telemetry; a slow reader can backpressure the runner.
+  Map points are capped at 5,000 and sent on keyframes.
 - **Alternatives:** Bounded queue + telemetry thread now; drop telemetry
   entirely.
-- **Why:** At 25 Hz with small JSON payloads, synchronous writes are fine, and
-  the code stays simple. The failure mode is handled.
-- **Consequences:** A very slow reader could still add latency. This is
-  documented as a `shortcut:` in the code and as a production follow-up.
+- **Why:** At 20 Hz with small JSON payloads and a fast local bridge,
+  synchronous writes are fine, and the code stays simple. The broken-pipe
+  failure mode is handled.
+- **Consequences:** A slow reader can block the SLAM loop. This is documented
+  as a `shortcut:` in the code and as a production follow-up; the measured
+  telemetry-on run used the fast local bridge, not a slow sink.
 
 #### D-025 — Add tests at three levels
 
@@ -635,14 +637,16 @@ what changed, but why the current shape is the way it is.
   It excluded PNG decode, resize, and trajectory output. The old `misses`
   compared that partial time to the period, so it could report a clean run
   while the full frame loop was late.
-- **Decision:** Record `decode_ms`, `process_ms`, `total_ms`, and
-  `lateness_ms`. `missed` means output more than one period after scheduled
-  arrival. Keep `proc_misses` as the estimator-only metric.
+- **Decision:** Record `decode_ms`, `process_ms`, `work_ms`, and
+  `lateness_ms`. `work_ms` is time after the scheduled point; `lateness_ms`
+  includes schedule backlog. `missed` means output more than one period after
+  scheduled arrival. Keep `proc_misses` as the estimator-only metric.
 - **Alternatives:** Keep the old metric; measure only wall-clock wall time;
   use upstream's latency report.
-- **Why:** A deadline belongs to the whole frame, not one function. The new
-  metric changes the QNX 30 Hz result from 319 process misses to 2401
-  end-to-end misses, which is the honest stress picture.
+- **Why:** A deadline belongs to the whole frame, not one function. On the new
+  QNX 30 Hz run, the old process-only metric would report 946 misses; the
+  end-to-end metric reports 2401 because the schedule also accumulated an
+  ~19 s backlog.
 - **Consequences:** Higher and more credible missed counts. The latency CSV
   changed shape; docs and scripts use the new columns.
 
@@ -684,15 +688,17 @@ what changed, but why the current shape is the way it is.
 - **Status:** accepted
 - **Context:** A port that runs only when idle does not demonstrate the QNX
   value. The claim needs a controlled load and a comparison.
-- **Decision:** Add `apps/qnx-hog` (multi-thread busy loop at default
-  priority), `scripts/qnx-stress.sh`, and run the SLAM loop with and without
-  `SCHED_FIFO`.
+- **Decision:** Add `apps/qnx-hog` (multi-thread busy loop at `SCHED_RR` 10),
+  `scripts/qnx-stress.sh`, and run the SLAM loop with and without
+  `SCHED_FIFO`. The script verifies the hog is running and keeps distinct
+  artifacts per configuration.
 - **Alternatives:** Use host-side load; shell busy loops; no stress test.
 - **Why:** It isolates QNX scheduler behavior from host load and uses the same
   binary, dataset, rate, and frame count on both sides.
-- **Consequences:** 4 hog threads: no FIFO → 300/300 missed, p50 151.2 ms;
-  FIFO 20 → 0/300 missed, p50 30.6 ms. This is the strongest QNX-specific
-  result. The hog is a busy-spin shortcut, not a power benchmark.
+- **Consequences:** 4 hog threads: no FIFO → 300/300 missed, p50 work 151.0 ms,
+  p50 late 11.5 s, p99 late 30.5 s; FIFO 20 → 1/300 missed, p50 work 30.3 ms,
+  p99 late 47.0 ms. This is the strongest QNX-specific result. The hog is a
+  busy-spin shortcut, not a power benchmark.
 
 #### D-039 — Measure QNX message passing directly
 
@@ -700,15 +706,15 @@ what changed, but why the current shape is the way it is.
 - **Status:** accepted
 - **Context:** A real robot would split sensor replay and SLAM into processes.
   The QNX IPC cost is part of that design.
-- **Decision:** Add `apps/qnx-msg`, a 64-byte `MsgSend` / `MsgReceive` /
-  `MsgReply` round-trip benchmark.
+- **Decision:** Add `apps/qnx-msg`, a **same-process**, 64-byte `MsgSend` /
+  `MsgReceive` / `MsgReply` round-trip benchmark.
 - **Alternatives:** Integrate the split into the SLAM runner now; use TCP;
   cite QNX docs only.
 - **Why:** It is small, QNX-native, and gives a measured number without
   destabilising the working SLAM path.
 - **Consequences:** 10,000 iterations: p50 3.97–4.01 µs, p99 7.68–8.02 µs
-  across two runs; one run had a 677 µs outlier. The full replay/SLAM process
-  split is still future work.
+  across two runs; one run had a 677 µs outlier. This is not the full
+  cross-process sensor→SLAM handoff; that remains future work.
 
 #### D-040 — Scope the “all QNX improvements” pass honestly
 
@@ -777,7 +783,7 @@ These were considered and deliberately not chosen.
 | Windows benchmark | Runner is portable; no MSVC run yet | Install Rust MSVC on the Windows partition and run the same 300/2912-frame window |
 | Stereo/IMU/VIO | Runner is monocular only | Extend the runner or use the upstream app on the host |
 | Second sequence | Only `V1_01_easy` downloaded | Fetch `MH_01_easy` from a mirror or the 12 GB Machine Hall archive |
-| Stress test | 4-hog FIFO vs no-FIFO measured | Add a priority-inheritance test and a QNX resource manager |
+| Stress test | Verified: FIFO 1/300 vs no-FIFO 300/300 with retained artifacts | Add a priority-inheritance test and a QNX resource manager |
 | Resource manager | Not implemented | `/dev/slam` exposing pose to other QNX processes |
 | Priority inheritance | Not tested | A low-priority lock holder vs the tracker, with and without `PTHREAD_PRIO_INHERIT` |
 | Hypervisor | Not implemented | SLAM VM beside a safety-controller VM |

@@ -8,7 +8,6 @@
 #   QNX_HOST_IP     target address (default 127.0.0.1 for the Docker VM)
 #   QNX_PORT        SSH port (default 2222 for the Docker VM)
 #   MAX_FRAMES      frames to process (default 300)
-#   RATE            replay rate (default 25)
 #   DRY_RUN=1       parse telemetry without Rerun
 #   NO_SPAWN=1      use Rerun without spawning a viewer
 set -euo pipefail
@@ -50,7 +49,7 @@ if [ ! -x "$bin" ]; then
 fi
 
 ntox86_64-strip -o /tmp/qnx-slam "$bin"
-ssh "${ssh_opts[@]}" "root@$ip" "mkdir -p /data/home/root/bin"
+ssh "${ssh_opts[@]}" "root@$ip" "mkdir -p /data/home/root/bin; rm -f $remote"
 scp -q "${scp_opts[@]}" /tmp/qnx-slam "root@$ip:$remote"
 
 bridge_args=(--data data/euroc/V1_01_easy)

@@ -10,5 +10,3 @@ __pycache__/
 *.bin
 *.log
 *.zip
-
-/bench/**/runs/

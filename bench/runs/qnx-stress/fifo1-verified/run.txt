@@ -1,0 +1,5 @@
+QNX_HOST=/home/adarsh_gupta/qnx800/host/linux/x86_64
+QNX_TARGET=/home/adarsh_gupta/qnx800/target/qnx
+MAKEFLAGS=-I/home/adarsh_gupta/qnx800/target/qnx/usr/include
+sched: SCHED_FIFO priority 20
+frames=300 errors=0 decode_errors=0 dropped=0 pace=Timestamps sensor_hz=20.0 period_ms=50.0 missed=1 proc_misses=0 p50_work=30.3ms p95_work=42.7ms p99_work=46.7ms max_work=49.8ms p50_late=30.6ms p95_late=43.1ms p99_late=47.0ms max_late=50.2ms p50_proc=25.9ms p99_proc=42.1ms rss_kb=n/a

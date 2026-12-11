@@ -3,8 +3,9 @@
 //! Usage: qnx-msg [iterations]
 //!
 //! Creates a channel, attaches a connection, and measures `MsgSend` /
-//! `MsgReceive` / `MsgReply` round trips for a 64-byte request. This is the
-//! QNX IPC path a real sensor-replay process would use.
+//! `MsgReceive` / `MsgReply` round trips for a 64-byte request. This is a
+//! same-process IPC microbenchmark; a cross-process sensor handoff with shared
+//! memory is future work.
 
 #[cfg(target_os = "qnx")]
 use std::time::Instant;
@@ -20,13 +21,19 @@ mod imp {
 
     unsafe extern "C" {
         fn ChannelCreate(flags: u32) -> i32;
+        fn ChannelDestroy(chid: i32) -> i32;
         fn ConnectAttach(nd: u32, pid: i32, chid: i32, index: u32, flags: i32) -> i32;
+        fn ConnectDetach(coid: i32) -> i32;
         fn MsgSend(coid: i32, smsg: *const u8, sbytes: usize, rmsg: *mut u8, rbytes: usize) -> i64;
         fn MsgReceive(chid: i32, msg: *mut u8, bytes: usize, info: *mut MsgInfo) -> i64;
         fn MsgReply(rcvid: i64, status: i64, msg: *const u8, bytes: usize) -> i32;
     }
 
     pub fn run(iters: usize) {
+        if iters == 0 {
+            eprintln!("qnx-msg: iterations must be greater than zero");
+            return;
+        }
         let chid = unsafe { ChannelCreate(0) };
         assert!(chid >= 0, "ChannelCreate failed");
         let coid = unsafe { ConnectAttach(0, std::process::id() as i32, chid, 0, 0) };
@@ -47,7 +54,10 @@ mod imp {
                 if rcvid < 0 {
                     break;
                 }
-                unsafe { MsgReply(rcvid, 0, reply.as_ptr(), reply.len()) };
+                let rc = unsafe { MsgReply(rcvid, 0, reply.as_ptr(), reply.len()) };
+                if rc != 0 {
+                    break;
+                }
             }
         });
 
@@ -70,6 +80,10 @@ mod imp {
             samples.push(start.elapsed().as_secs_f64() * 1e6);
         }
         let _ = server.join();
+        unsafe {
+            ConnectDetach(coid);
+            ChannelDestroy(chid);
+        }
         samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let p = |q: f64| samples[((samples.len() - 1) as f64 * q).round() as usize];
         println!(

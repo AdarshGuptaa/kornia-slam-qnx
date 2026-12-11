@@ -1,0 +1,7 @@
+mode=fixed
+replay_hz=30
+drop_late=1
+frames=296
+dropped=4
+missed=124
+proc_misses=20

@@ -168,6 +168,13 @@ fn load_euroc(data: &Path) -> Result<(PinholeCamera, ImageSize, Vec<Frame>)> {
         });
     }
     anyhow::ensure!(!frames.is_empty(), "no frames in {}", csv_path.display());
+    anyhow::ensure!(
+        frames
+            .windows(2)
+            .all(|pair| pair[0].timestamp_ns < pair[1].timestamp_ns),
+        "timestamps in {} are not strictly increasing",
+        csv_path.display()
+    );
     Ok((camera, size, frames))
 }
 
@@ -217,9 +224,18 @@ fn main() -> Result<()> {
         "timestamps" => Pace::Timestamps,
         other => anyhow::bail!("--pace must be 'fixed' or 'timestamps', got {other:?}"),
     };
-    anyhow::ensure!(args.scale > 0.0, "--scale must be positive");
-    anyhow::ensure!(args.rate >= 0.0, "--rate must be non-negative");
-    anyhow::ensure!(args.delay_ms >= 0.0, "--delay-ms must be non-negative");
+    anyhow::ensure!(
+        args.scale.is_finite() && args.scale > 0.0,
+        "--scale must be finite and positive"
+    );
+    anyhow::ensure!(
+        args.rate.is_finite() && args.rate >= 0.0,
+        "--rate must be finite and non-negative"
+    );
+    anyhow::ensure!(
+        args.delay_ms.is_finite() && args.delay_ms >= 0.0,
+        "--delay-ms must be finite and non-negative"
+    );
 
     if args.mlockall {
         match rt::lock_memory() {
@@ -259,7 +275,7 @@ fn main() -> Result<()> {
     let end = if args.max_frames == 0 {
         frames.len()
     } else {
-        (start + args.max_frames).min(frames.len())
+        start.saturating_add(args.max_frames).min(frames.len())
     };
     let frames = &frames[start..end];
     anyhow::ensure!(!frames.is_empty(), "empty frame window");
@@ -312,16 +328,18 @@ fn main() -> Result<()> {
     let mut latency = BufWriter::new(File::create(&args.latency_out)?);
     writeln!(
         latency,
-        "frame,timestamp_ns,scheduled_ms,decode_ms,process_ms,total_ms,lateness_ms,status"
+        "frame,timestamp_ns,scheduled_ms,decode_ms,process_ms,work_ms,lateness_ms,status"
     )?;
 
     let run_start = Instant::now();
-    let mut total_times = Vec::with_capacity(frames.len());
+    let mut work_times = Vec::with_capacity(frames.len());
     let mut process_times = Vec::with_capacity(frames.len());
+    let mut lateness_times = Vec::with_capacity(frames.len());
     let mut missed = 0usize;
     let mut proc_misses = 0usize;
     let mut dropped = 0usize;
     let mut errors = 0usize;
+    let mut decode_errors = 0usize;
 
     for (idx, frame) in frames.iter().enumerate() {
         let scheduled = if pace == Pace::Timestamps {
@@ -381,9 +399,30 @@ fn main() -> Result<()> {
         }
 
         let decode_start = Instant::now();
-        let decoded = image::open(&frame.path)
-            .with_context(|| format!("open {}", frame.path.display()))?
-            .to_luma8();
+        let decoded = match image::open(&frame.path)
+            .map(|decoded| decoded.to_luma8())
+            .with_context(|| format!("open {}", frame.path.display()))
+        {
+            Ok(decoded) => decoded,
+            Err(err) => {
+                decode_errors += 1;
+                errors += 1;
+                if has_schedule {
+                    missed += 1;
+                }
+                lateness_times.push(lateness_before_ms);
+                eprintln!("frame {}: decode {}: {err}", start + idx, frame.path.display());
+                writeln!(
+                    latency,
+                    "{},{},{:.3},0,0,0,{:.3},DecodeError",
+                    start + idx,
+                    frame.timestamp_ns,
+                    scheduled_ms,
+                    lateness_before_ms
+                )?;
+                continue;
+            }
+        };
         let decode_ms = decode_start.elapsed().as_secs_f64() * 1000.0;
 
         let blank = args.blank_every > 0 && idx > 0 && idx % args.blank_every == 0;
@@ -421,7 +460,7 @@ fn main() -> Result<()> {
                 }
 
                 let output_time = Instant::now();
-                let total_ms = output_time
+                let work_ms = output_time
                     .saturating_duration_since(frame_start)
                     .as_secs_f64()
                     * 1000.0;
@@ -436,8 +475,9 @@ fn main() -> Result<()> {
                 if has_schedule && lateness_ms > period_ms {
                     missed += 1;
                 }
-                total_times.push(total_ms);
+                work_times.push(work_ms);
                 process_times.push(process_ms);
+                lateness_times.push(lateness_ms);
 
                 let world = telemetry::camera_to_world(&result.pose_world_to_cam);
                 if let Some(t) = tel.as_mut() {
@@ -452,7 +492,7 @@ fn main() -> Result<()> {
                             ],
                             q: telemetry::quat_xyzw(&world),
                             ms: process_ms,
-                            total_ms,
+                            work_ms,
                             lateness_ms,
                             status: status_str(result.status),
                             kf: system.current_keyframe_idx().unwrap_or(start + idx),
@@ -491,15 +531,18 @@ fn main() -> Result<()> {
                     scheduled_ms,
                     decode_ms,
                     process_ms,
-                    total_ms,
+                    work_ms,
                     lateness_ms,
                     result.status
                 )?;
             }
             Err(err) => {
                 errors += 1;
+                if has_schedule {
+                    missed += 1;
+                }
                 let output_time = Instant::now();
-                let total_ms = output_time
+                let work_ms = output_time
                     .saturating_duration_since(frame_start)
                     .as_secs_f64()
                     * 1000.0;
@@ -511,8 +554,9 @@ fn main() -> Result<()> {
                 } else {
                     0.0
                 };
-                total_times.push(total_ms);
+                work_times.push(work_ms);
                 process_times.push(process_ms);
+                lateness_times.push(lateness_ms);
                 writeln!(
                     latency,
                     "{},{},{:.3},{:.3},{:.3},{:.3},{:.3},error",
@@ -521,7 +565,7 @@ fn main() -> Result<()> {
                     scheduled_ms,
                     decode_ms,
                     process_ms,
-                    total_ms,
+                    work_ms,
                     lateness_ms
                 )?;
                 eprintln!("frame {}: {err}", start + idx);
@@ -532,13 +576,18 @@ fn main() -> Result<()> {
     traj.flush()?;
     latency.flush()?;
 
-    total_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    work_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
     process_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = total_times.len();
-    let p50 = percentile(&total_times, 0.50);
-    let p95 = percentile(&total_times, 0.95);
-    let p99 = percentile(&total_times, 0.99);
-    let max = total_times.last().copied().unwrap_or(0.0);
+    lateness_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let n = work_times.len();
+    let p50_work = percentile(&work_times, 0.50);
+    let p95_work = percentile(&work_times, 0.95);
+    let p99_work = percentile(&work_times, 0.99);
+    let max_work = work_times.last().copied().unwrap_or(0.0);
+    let p50_late = percentile(&lateness_times, 0.50);
+    let p95_late = percentile(&lateness_times, 0.95);
+    let p99_late = percentile(&lateness_times, 0.99);
+    let max_late = lateness_times.last().copied().unwrap_or(0.0);
     let proc_p50 = percentile(&process_times, 0.50);
     let proc_p99 = percentile(&process_times, 0.99);
     let rss_kb = rt::max_rss_kb();
@@ -546,9 +595,12 @@ fn main() -> Result<()> {
         .map(|kb| format!("{kb}"))
         .unwrap_or_else(|| "n/a".to_string());
     let summary = format!(
-        "frames={n} errors={errors} dropped={dropped} pace={:?} sensor_hz={sensor_hz:.1} \
-         period_ms={period_ms:.1} missed={missed} proc_misses={proc_misses} \
-         p50_total={p50:.1}ms p95_total={p95:.1}ms p99_total={p99:.1}ms max_total={max:.1}ms \
+        "frames={n} errors={errors} decode_errors={decode_errors} dropped={dropped} \
+         pace={:?} sensor_hz={sensor_hz:.1} period_ms={period_ms:.1} \
+         missed={missed} proc_misses={proc_misses} \
+         p50_work={p50_work:.1}ms p95_work={p95_work:.1}ms p99_work={p99_work:.1}ms \
+         max_work={max_work:.1}ms p50_late={p50_late:.1}ms p95_late={p95_late:.1}ms \
+         p99_late={p99_late:.1}ms max_late={max_late:.1}ms \
          p50_proc={proc_p50:.1}ms p99_proc={proc_p99:.1}ms rss_kb={rss}",
         pace
     );
@@ -557,13 +609,18 @@ fn main() -> Result<()> {
         t.send(&telemetry::Event::Summary {
             frames: n,
             errors,
+            decode_errors,
             missed,
             proc_misses,
             sensor_hz,
-            p50,
-            p95,
-            p99,
-            max,
+            p50_work,
+            p95_work,
+            p99_work,
+            max_work,
+            p50_late,
+            p95_late,
+            p99_late,
+            max_late,
             rss_kb,
         });
         eprintln!("{summary}");

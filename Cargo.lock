@@ -1668,6 +1668,9 @@ dependencies = [
 [[package]]
 name = "qnx-hog"
 version = "0.1.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "qnx-msg"

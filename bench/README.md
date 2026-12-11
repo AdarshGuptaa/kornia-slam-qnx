@@ -31,13 +31,15 @@ to host CPUs 4–11, `SCHED_FIFO` priority 10, `mlockall`, root.
 
 ## Metrics
 
-- `missed`: pose output more than one source period after scheduled arrival.
+- `work_ms`: decode + track + write, after the scheduled point.
+- `lateness_ms`: output minus scheduled arrival; includes backlog.
+- `missed`: lateness more than one source period.
 - `proc_misses`: estimator time alone more than one period.
-- `p50/p95/p99/max total`: decode + track + write.
-- `p50/p99 proc`: estimator only.
+- `p50/p95/p99/max work` and `late`; `p50/p99 proc`.
 - ATE SE(3) RMSE, Sim(3), tracked %, RPE 1 s / 10 s.
 - Fault counts: dropped, blank, delayed.
-- `qnx-msg`: `MsgSend` / `MsgReceive` round-trip p50/p95/p99.
+- `sched_fifo`, `priority`, `mlockall` flags.
+- `qnx-msg`: same-process 64-byte round-trip p50/p95/p99.
 - Linux RSS; QNX `pidin` code/data/stack.
 
 Three runs after one warm-up when time allows; report medians. The current full
@@ -55,7 +57,8 @@ sequence table is one run per cell.
 - Stress: `scripts/qnx-stress.sh` with 4 hog threads, `FIFO=1/0`.
 - Fault injection: `--drop-every`, `--blank-every`, `--delay-every`.
 - Score with `evo` or `bench/evaluate.py`.
-- Store runs under `bench/<platform>/<pipeline>/<sequence>/run-<n>/`.
+- Retain raw runs under `bench/runs/`; see its README. The current native,
+  stress-pair, and fault artifacts are committed.
 
 ## Fairness
 

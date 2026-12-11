@@ -6,13 +6,14 @@ QEMU x86_64 target.
 [Upstream: kornia-slam](https://github.com/kornia/kornia-slam) · Apache-2.0 ·
 QNX Global Hackathon 2026
 
-> **Status: QNX real-time evaluation complete.** The monocular runner builds
+> **Status: QNX real-time evaluation pass.** The monocular runner builds
 > for `x86_64-pc-qnx` and runs in a QNX 8.0 QEMU target under `SCHED_FIFO`.
-> On the full 2912-frame EuRoC `V1_01_easy` sequence at the sensor's native
-> 20 Hz, QNX misses 12 frames (ATE 1.498 m); Linux misses 2 (ATE 1.282 m).
-> Under four CPU hogs, `SCHED_FIFO` priority 20 keeps 0/300 deadline misses;
-> without it, the same load misses all 300. Live Rerun telemetry, `mlockall`,
-> fault injection, and a QNX message-passing benchmark are included.
+> On the full 2912-frame EuRoC `V1_01_easy` sequence at 20 Hz cadence
+> (**0.5 scale / 400 keypoints**), QNX misses 12 frames (ATE 1.498 m); Linux
+> misses 2 (ATE 1.282 m). Under four CPU hogs, `SCHED_FIFO` 20 misses 1/300;
+> without it, the same load misses all 300 with a ~30 s lateness tail.
+> Live Rerun telemetry, `mlockall`, fault injection, and a same-process QNX
+> message-passing benchmark are included.
 
 ## Demo
 
@@ -75,12 +76,12 @@ period after the scheduled frame arrival.
 |---|---|
 | Host build, Linux | pass |
 | QNX cross-build, `x86_64-pc-qnx` | pass, QNX ELF |
-| Native 20 Hz, full 2912 frames, Linux | 2 missed, p50 total 25.0 ms, ATE 1.282 m |
-| Native 20 Hz, full 2912 frames, QNX | 12 missed, p50 total 30.5 ms, ATE 1.498 m |
-| QNX native 300 frames, `SCHED_FIFO` 10 + `mlockall` | 2 missed, p99 total 46.3 ms |
-| QNX native 300 frames, 4 CPU hogs, FIFO 20 | 0 missed, p99 total 46.6 ms |
-| QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 total 151.2 ms |
-| QNX `MsgSend` round trip, 64 B | p50 3.97–4.01 µs, p99 7.68–8.02 µs |
+| Native 20 Hz, full 2912 frames, Linux | 2 missed, p50 work 25.0 ms, ATE 1.282 m |
+| Native 20 Hz, full 2912 frames, QNX | 12 missed, p50 work 30.5 ms, ATE 1.498 m |
+| QNX native 300 frames, `SCHED_FIFO` 10 + `mlockall` | 2 missed, p99 work 46.3 ms |
+| QNX native 300 frames, 4 CPU hogs, FIFO 20 | 1 missed, p99 late 47.0 ms |
+| QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 late 11.5 s |
+| QNX `MsgSend` round trip, same-process 64 B | p50 3.97–4.01 µs, p99 7.68–8.02 µs |
 | Fault injection: drop / blank / +100 ms | 1 / 0 / 23 missed in 300 frames |
 
 ### Full-sequence benchmark
@@ -88,20 +89,20 @@ period after the scheduled frame arrival.
 EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure,
 `--scale 0.5 --keypoints 400`.
 
-| Platform | Mode | Missed | p50 total | p99 total | ATE SE(3) | Tracked |
-|---|---|---:|---:|---:|---:|---:|
-| Linux bare metal | native 20 Hz | 2 | 25.0 ms | 37.2 ms | 1.282 m | 95.57 % |
-| QNX 8.0 QEMU | native 20 Hz | 12 | 30.5 ms | 46.5 ms | 1.498 m | 93.75 % |
-| Linux bare metal | fixed 25 Hz | 221 | 24.2 ms | 48.9 ms | 1.467 m | 95.57 % |
-| Linux bare metal | fixed 30 Hz | 41 | 22.6 ms | 34.0 ms | 1.262 m | 95.57 % |
-| QNX 8.0 QEMU | fixed 25 Hz | 290 | 31.0 ms | 45.4 ms | 1.414 m | 94.99 % |
-| QNX 8.0 QEMU | fixed 30 Hz | 2401 | 34.2 ms | 82.1 ms | 1.374 m | 95.50 % |
+| Platform | Mode | Missed | p50 work | p99 work | p50 late | p99 late | ATE SE(3) | Tracked |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Linux bare metal | native 20 Hz | 2 | 25.0 ms | 37.2 ms | 25.1 ms | 37.4 ms | 1.282 m | 95.57 % |
+| QNX 8.0 QEMU | native 20 Hz | 12 | 30.5 ms | 46.5 ms | 31.1 ms | 47.4 ms | 1.498 m | 93.75 % |
+| Linux bare metal | fixed 25 Hz | 221 | 24.2 ms | 48.9 ms | 24.4 ms | 351.9 ms | 1.467 m | 95.57 % |
+| Linux bare metal | fixed 30 Hz | 41 | 22.6 ms | 34.0 ms | 22.7 ms | 34.2 ms | 1.262 m | 95.57 % |
+| QNX 8.0 QEMU | fixed 25 Hz | 290 | 31.0 ms | 45.4 ms | 31.4 ms | 59.5 ms | 1.414 m | 94.99 % |
+| QNX 8.0 QEMU | fixed 30 Hz | 2401 | 34.2 ms | 82.1 ms | 222.2 ms | 18.5 s | 1.374 m | 95.50 % |
 
 Fixed-rate runs do not drop late frames, so a single overrun accumulates
-lateness; `missed` is a stress metric, not the native result. ATE is not
-monotonic across rates because the estimator is stochastic and local mapping
-is asynchronous. Full details, RPE, fault injection, and memory:
-[`docs/results.md`](docs/results.md).
+lateness. The QNX 30 Hz row is a ~19 s backlog, not a 34 ms per-frame result.
+`work` excludes backlog; `late` includes it. ATE is not monotonic across rates
+because the estimator is stochastic and local mapping is asynchronous. Full
+details, RPE, fault injection, and memory: [`docs/results.md`](docs/results.md).
 
 ## Architecture
 
@@ -257,8 +258,8 @@ What appears in Rerun:
 - `world/camera` + `world/camera/pinhole` — current pose and intrinsics
 - `image` + `image/keypoints` — the matching EuRoC frame and ORB points
 - `world/map_points` — map points on keyframes
-- `timing/process_ms`, `timing/total_ms`, `timing/lateness_ms` — estimator,
-  end-to-end, and schedule lateness
+- `timing/process_ms`, `timing/work_ms`, `timing/lateness_ms` — estimator,
+  work after the scheduled point, and schedule lateness
 - `status` — `Tracked`, `KeyframeAccepted`, or `Skipped`
 
 Useful controls:
@@ -277,21 +278,28 @@ Files: `apps/qnx-slam/src/telemetry.rs`, `tools/rerun_bridge.py`,
 The protocol is in [`bench/README.md`](bench/README.md) and
 [`PORTINGPLAN.md`](PORTINGPLAN.md). The short version:
 
-- **Native timing:** EuRoC 20 Hz with source-timestamp pacing; end-to-end
-  `missed`, p50/p95/p99, max, and estimator-only `proc_misses`.
-- **Stress timing:** fixed 25/30 Hz replays, with and without a QNX CPU hog,
-  with and without `SCHED_FIFO`; fixed-rate no-drop backlog is labelled.
+- **Native timing:** EuRoC 20 Hz with source-timestamp pacing; `work`,
+  `lateness`, `missed`, and estimator-only `proc_misses`.
+- **Stress timing:** fixed 25/30 Hz full-sequence replays; CPU-hog stress at
+  native 20 Hz with and without `SCHED_FIFO`. Fixed-rate no-drop backlog is
+  labelled.
 - **Robustness:** dropped, blank, and delayed frames; recovery and missed
   deadlines.
-- **QNX-specific:** `MsgSend` round-trip latency, `mlockall`, `pidin` memory.
-- **Accuracy:** ATE SE(3)/Sim(3) and RPE on the full sequence.
+- **QNX-specific:** same-process 64-byte `MsgSend` round trip, `mlockall`,
+  `pidin` memory.
+- **Accuracy:** ATE SE(3)/Sim(3), tracked %, and RPE 1 s/10 s.
 - **Pipelines:** monocular `OrbSlam` on QNX; stereo/IMU `Vio` and loop closing
-  are host-side future work.
-- **Fairness:** QNX runs in QEMU; Linux can run bare metal. Raw wall time is
-  labelled and is not presented as "QNX is faster".
+  are future work.
+- **Fairness:** QNX runs in QEMU with `SCHED_FIFO`; Linux runs bare metal with
+  CFS. The comparison includes virtualization and scheduler policy, not just
+  the OS. Raw wall time is not presented as "QNX is faster".
 
 Results are in `bench/results.csv`, `bench/qnx-msg.csv`, and
-[`docs/results.md`](docs/results.md).
+[`docs/results.md`](docs/results.md). Raw runs are under `bench/runs/`.
+
+Telemetry is synchronous: a broken pipe disables it, but a slow reader can
+backpressure the runner. The telemetry-on row used the fast local bridge; a
+production design needs a bounded queue and a separate telemetry thread.
 
 ### QNX stress and IPC
 
@@ -325,10 +333,11 @@ Reviewers can check these files directly:
 - `scripts/rerun-demo.sh`, `tools/rerun_bridge.py` — host-side Rerun path.
 - `PORTING.md` — every QNX-specific change, with dates and reasons.
 - `DECISIONS.md` — why the toolchain, pacing, and QNX features are what they are.
+- `bench/runs/` — retained trajectories, latency CSVs, and stress logs.
 
 The runtime evidence is the QEMU console (`Startup complete`, `uname -a`), the
-`qnx-slam` binary running on QNX, `latency-qnx.csv` / `traj-qnx.txt`, the
-stress pair (`SCHED_FIFO` vs none), and the `qnx-msg` IPC numbers.
+`qnx-slam` binary running on QNX, `bench/runs/` raw artifacts, the stress pair
+(`SCHED_FIFO` vs none), and the `qnx-msg` IPC numbers.
 
 ## Hackathon
 

@@ -1,0 +1,8 @@
+date=2026-12-12T03:43:29+05:30
+fifo=1
+priority=20
+hog_threads=4
+hog_policy=SCHED_RR
+frames=300
+pace=timestamps
+rc=0
