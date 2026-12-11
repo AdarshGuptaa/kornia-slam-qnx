@@ -39,12 +39,13 @@ evidence trail.
 - QNX build, `scripts/qnx-build.sh`: passes in 57 s after the two patches.
   `file` reports `ELF 64-bit LSB pie executable, x86-64`, interpreter
   `/usr/lib/ldqnx-64.so.2`; `ntox86_64-readelf` confirms ELF64 / x86-64.
-- QNX runtime: pending (QEMU host packages not installed yet).
+- QNX runtime: runs in QEMU; see `2026-12-11 — first QNX run`.
 
 ### Known gaps
 
 - The `qnx-slam` runner currently supports monocular EuRoC only.
-- Stereo and IMU configs will be added after the monocular path runs on QNX.
+- Stereo and IMU configs remain to be added.
+- The Windows row and the external pipeline comparison are pending.
 - `bench/` has the protocol; the scripts and result tables land after the first
   three-platform run.
 
@@ -100,7 +101,7 @@ interpreter /usr/lib/ldqnx-64.so.2, 12 MB, not stripped
 ```
 
 Host build with the patches still passes; the host uses the normal Linux
-backend, not the QNX cfg. Runtime in QEMU is pending.
+backend, not the QNX cfg. Runtime in QEMU is verified in the next entry.
 
 ### Upstream
 
@@ -134,8 +135,9 @@ and trajectory writer are correct, not a full-sequence benchmark.
 ### Runtime
 
 QEMU is not installed system-wide on this host and `sudo` needs a password, so
-the VM is booted through `scripts/qnx-vm.sh` with QEMU user-mode networking.
-QNX runtime numbers are still pending.
+the VM is booted through a QEMU container (`scripts/qnx-vm-docker.sh`) with KVM
+and user-mode networking. The first run succeeded; numbers are in the next
+entry.
 
 ## 2026-12-11 — first QNX run
 

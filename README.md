@@ -120,8 +120,9 @@ cargo run --release -p qnx-slam -- \
 
 `--rate 0` processes frames as fast as possible. `--sched-fifo` requests
 `SCHED_FIFO` (root or `CAP_SYS_NICE` on Linux). `--scale` rescales the image and
-the intrinsics together; `--keypoints` sets the ORB budget. The demo profile is
-`--scale 0.5 --keypoints 500`, which holds 30 Hz on the host; native 752×480
+the intrinsics together; `--keypoints` sets the ORB budget. The host profile is
+`--scale 0.5 --keypoints 500` at 30 Hz; the QNX demo profile is
+`--scale 0.5 --keypoints 400` at 25 Hz (1 late frame in 300). Native 752×480
 needs about 40 ms per frame.
 
 ## Build for QNX
