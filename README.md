@@ -6,10 +6,11 @@ QEMU x86_64 target.
 [Upstream: kornia-slam](https://github.com/kornia/kornia-slam) · Apache-2.0 ·
 QNX Global Hackathon 2026
 
-> **Status: bring-up.** QNX SDP 8.0 is installed, the host runner builds, and
-> the first `x86_64-pc-qnx` build is in progress. QNX runtime results, latency
-> measurements, and benchmark tables are added here as they land. Nothing in
-> this README claims a QNX result that has not been reproduced.
+> **Status: QNX binary builds.** The host runner and the `x86_64-pc-qnx`
+> cross-build both pass. The QNX binary is a 12 MB ELF linked against
+> `/usr/lib/ldqnx-64.so.2`; running it in QEMU is the next step. Benchmark
+> tables are added as they land. Nothing here claims a QNX runtime result that
+> has not been reproduced.
 
 ## Why QNX
 
@@ -50,6 +51,17 @@ libraries, 1.91 for the app), so the port uses upstream nightly and builds the
 target standard library. Upstream names the QNX 8 target `x86_64-pc-qnx` and
 sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
 1.85 toolchain.
+
+## Current results (2026-12-11)
+
+| Check | Result |
+|---|---|
+| Host build, Linux | pass |
+| Host run, V1_01_easy, 300 frames, unpaced | 0 errors, 191 poses, p50 39.2 ms |
+| QNX cross-build, `x86_64-pc-qnx` | pass, 12 MB QNX ELF |
+| QNX runtime in QEMU | pending |
+
+These are bring-up numbers, not the benchmark table.
 
 ## Architecture
 

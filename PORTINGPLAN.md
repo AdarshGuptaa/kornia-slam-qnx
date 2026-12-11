@@ -118,10 +118,10 @@ Coordination rules:
 
 | Date | Workstream | State | Note |
 |---|---|---|---|
-| 2026-12-11 | A | in progress | SDP installed; host build passes; QNX build running |
-| 2026-12-11 | B | in progress | `apps/qnx-slam` compiles on the host |
-| 2026-12-11 | C | not started | protocol written |
-| 2026-12-11 | D | in progress | README, plan, log committed |
+| 2026-12-11 | A | in progress | SDP installed; QNX cross-build passes; VM pending |
+| 2026-12-11 | B | in progress | host run works on V1_01; QNX runtime pending |
+| 2026-12-11 | C | not started | protocol written, evo installed in `.venv` |
+| 2026-12-11 | D | in progress | README, plan, log published |
 
 ## 7. Milestones
 

@@ -36,8 +36,10 @@ evidence trail.
 - Host run, `V1_01_easy`, 300 frames, `--rate 0`: 0 errors, 191 trajectory
   rows, p50 39.2 ms, p95 56.1 ms, p99 59.8 ms, max 69.2 ms. This is unpaced
   host throughput, not a QNX or 30 Hz result.
-- QNX build: in progress; see the next entry.
-- QNX runtime: pending.
+- QNX build, `scripts/qnx-build.sh`: passes in 57 s after the two patches.
+  `file` reports `ELF 64-bit LSB pie executable, x86-64`, interpreter
+  `/usr/lib/ldqnx-64.so.2`; `ntox86_64-readelf` confirms ELF64 / x86-64.
+- QNX runtime: pending (QEMU host packages not installed yet).
 
 ### Known gaps
 
@@ -84,8 +86,21 @@ reseeding, so a bounded spin is the smallest correct fallback.
 
 ### Verified
 
-QNX build re-run pending after the errno fix. Host build with the patches still
-passes; the host uses the normal Linux backend, not the QNX cfg.
+`scripts/qnx-build.sh` finishes with exit 0:
+
+```
+Finished `release` profile [optimized] target(s) in 57.48s
+```
+
+`file target/x86_64-pc-qnx/release/qnx-slam`:
+
+```
+ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked,
+interpreter /usr/lib/ldqnx-64.so.2, 12 MB, not stripped
+```
+
+Host build with the patches still passes; the host uses the normal Linux
+backend, not the QNX cfg. Runtime in QEMU is pending.
 
 ### Upstream
 

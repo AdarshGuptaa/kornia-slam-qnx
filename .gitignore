@@ -1,6 +1,7 @@
 /target
 /data
 /weights
+/.venv
 
 *.bin
 *.log
