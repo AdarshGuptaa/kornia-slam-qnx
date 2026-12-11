@@ -15,3 +15,10 @@ kornia-slam = { git = "https://github.com/kornia/kornia-slam", rev = "a2b672d568
 kornia-3d = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }
 kornia-image = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }
 kornia-algebra = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }
+
+# getrandom 0.3.4 predates QNX 8 support; the patch adds target_os = "qnx"
+# to its /dev/urandom backend. getrandom 0.4.4 already supports QNX.
+# atomic-wait 1.1.0 has no QNX futex backend; the patch adds a spin fallback.
+[patch.crates-io]
+getrandom-03 = { package = "getrandom", path = "patches/getrandom-0.3.4" }
+atomic-wait = { path = "patches/atomic-wait-1.1.0" }

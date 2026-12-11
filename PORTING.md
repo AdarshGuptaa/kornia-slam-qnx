@@ -32,8 +32,11 @@ evidence trail.
 
 ### Verified
 
-- Host `cargo build` result: _pending in this log entry; see next section._
-- QNX build: pending SDP installation.
+- Host `cargo build --release -p qnx-slam`: passes.
+- Host run, `V1_01_easy`, 300 frames, `--rate 0`: 0 errors, 191 trajectory
+  rows, p50 39.2 ms, p95 56.1 ms, p99 59.8 ms, max 69.2 ms. This is unpaced
+  host throughput, not a QNX or 30 Hz result.
+- QNX build: in progress; see the next entry.
 - QNX runtime: pending.
 
 ### Known gaps
@@ -42,6 +45,52 @@ evidence trail.
 - Stereo and IMU configs will be added after the monocular path runs on QNX.
 - `bench/` has the protocol; the scripts and result tables land after the first
   three-platform run.
+
+## 2026-12-11 — first `x86_64-pc-qnx` build
+
+### Symptom
+
+`getrandom 0.3.4` aborts with:
+
+```
+error: target is not supported. You may need to define a custom backend
+```
+
+After adding QNX to its file backend, `atomic-wait 1.1.0` fails with:
+
+```
+error[E0433]: cannot find module or crate `platform` in this scope
+```
+
+and `getrandom` then needs `libc::__get_errno_ptr`, which its errno cfg did not
+select for `target_os = "qnx"`.
+
+### Change
+
+- `patches/getrandom-0.3.4`:
+  - add `target_os = "qnx"` to the `/dev/urandom` backend selection;
+  - add the QNX target to the `libc` dependency table;
+  - include `qnx` in the `__get_errno_ptr` branch.
+- `patches/atomic-wait-1.1.0`: add `src/qnx.rs`, a short spin fallback, and
+  select it for `target_os = "qnx"`.
+- `Cargo.toml`: `[patch.crates-io]` entries for both crates.
+
+### Why
+
+`getrandom 0.4.4` already lists QNX in exactly the same `use_file` branch, so
+the 0.3.4 fix is the same one-liner plus the dependency and errno plumbing.
+`atomic-wait` has no QNX futex backend; its only use here is random-state
+reseeding, so a bounded spin is the smallest correct fallback.
+
+### Verified
+
+QNX build re-run pending after the errno fix. Host build with the patches still
+passes; the host uses the normal Linux backend, not the QNX cfg.
+
+### Upstream
+
+Both are small enough for upstream PRs: `getrandom` (QNX 8 support in 0.3.x)
+and `atomic-wait` (QNX backend).
 
 ## Template for later entries
 

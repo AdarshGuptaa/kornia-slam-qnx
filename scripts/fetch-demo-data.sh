@@ -47,6 +47,30 @@ command -v unzip >/dev/null || {
 zip="${TMPDIR:-/tmp}/${sequence}.zip"
 echo "downloading $url"
 curl -L --fail --retry 3 --progress-bar -o "$zip" "$url"
-unzip -q "$zip" -d "$dest"
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+unzip -q "$zip" -d "$tmpdir"
 rm -f "$zip"
+
+# ASL zips usually contain <sequence>/mav0. Some mirrors drop the mav0 level,
+# leaving cam0/imu0/... at the sequence root; normalise both layouts.
+root="$tmpdir/$sequence"
+[ -d "$root" ] || root="$tmpdir"
+if [ ! -d "$root/mav0" ] && [ -d "$root/cam0" ]; then
+  mkdir -p "$root/mav0"
+  for component in cam0 cam1 imu0 state_groundtruth_estimate0 vicon0 pointcloud0; do
+    if [ -e "$root/$component" ]; then
+      mv "$root/$component" "$root/mav0/"
+    fi
+  done
+fi
+if [ ! -d "$root/mav0/cam0" ]; then
+  echo "unexpected dataset layout: no mav0/cam0 under $root" >&2
+  exit 1
+fi
+
+mkdir -p "$dest/$sequence"
+mv "$root/mav0" "$dest/$sequence/"
+rm -rf "$dest/__MACOSX" "$dest/$sequence/__MACOSX"
 echo "dataset ready: $dest/$sequence"
