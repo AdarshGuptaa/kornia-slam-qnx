@@ -356,7 +356,7 @@ what changed, but why the current shape is the way it is.
 #### D-017 — Add `--scale` and `--keypoints` instead of lowering the frame rate
 
 - **Date:** 2026-12-11
-- **Status:** accepted
+- **Status:** accepted; the timing numbers below are pre-end-to-end (see D-035)
 - **Context:** Native 752×480 monocular ORB took about 39 ms per frame on the
   host, missing 30 Hz. The QNX VM is slower and jitterier.
 - **Decision:** Add `--scale` (resize image and intrinsics together) and
@@ -516,7 +516,7 @@ what changed, but why the current shape is the way it is.
 #### D-027 — Benchmark the full sequence, not only the startup window
 
 - **Date:** 2026-12-12
-- **Status:** accepted
+- **Status:** accepted; timing and ATE numbers below are from the earlier fixed-rate runs. See D-034/D-035 for native 20 Hz and end-to-end results.
 - **Context:** The first results used 300 frames. That is a bring-up check, not
   a SLAM benchmark.
 - **Decision:** Run the full 2912-frame `V1_01_easy` sequence on Linux and QNX,

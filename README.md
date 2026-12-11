@@ -77,7 +77,7 @@ period after the scheduled frame arrival.
 | QNX cross-build, `x86_64-pc-qnx` | pass, QNX ELF |
 | Native 20 Hz, full 2912 frames, Linux | 2 missed, p50 total 25.0 ms, ATE 1.282 m |
 | Native 20 Hz, full 2912 frames, QNX | 12 missed, p50 total 30.5 ms, ATE 1.498 m |
-| QNX native 300 frames, `SCHED_FIFO` 10 | 2 missed, p99 total 46.3 ms |
+| QNX native 300 frames, `SCHED_FIFO` 10 + `mlockall` | 2 missed, p99 total 46.3 ms |
 | QNX native 300 frames, 4 CPU hogs, FIFO 20 | 0 missed, p99 total 46.6 ms |
 | QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 total 151.2 ms |
 | QNX `MsgSend` round trip, 64 B | p50 3.97–4.01 µs, p99 7.68–8.02 µs |
