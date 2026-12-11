@@ -18,6 +18,7 @@ use kornia_algebra::SO3F64;
 use kornia_3d::camera::PinholeCamera;
 use kornia_3d::pose::Pose3d;
 use kornia_image::{Image, ImageSize};
+use kornia_slam::system::FrontendConfig;
 use kornia_slam::{SensorRig, SlamSystem, SystemConfig, TrackingStatus};
 use serde::Deserialize;
 
@@ -39,6 +40,14 @@ struct Args {
     /// replay rate in Hz; 0 = unpaced
     #[argh(option, default = "30.0")]
     rate: f64,
+
+    /// image scale factor and intrinsic scale (1.0 = native, 0.5 = half)
+    #[argh(option, default = "1.0")]
+    scale: f64,
+
+    /// ORB keypoints per frame; lower is faster
+    #[argh(option, default = "1000")]
+    keypoints: usize,
 
     /// trajectory output in TUM format
     #[argh(option, default = "\"traj.txt\".to_string()")]
@@ -155,7 +164,19 @@ fn main() -> Result<()> {
         }
     }
 
-    let (camera, size, frames) = load_euroc(Path::new(&args.data))?;
+    anyhow::ensure!(args.scale > 0.0, "--scale must be positive");
+    let (mut camera, mut size, frames) = load_euroc(Path::new(&args.data))?;
+    if (args.scale - 1.0).abs() > f64::EPSILON {
+        camera.fx *= args.scale;
+        camera.fy *= args.scale;
+        camera.cx *= args.scale;
+        camera.cy *= args.scale;
+        size = ImageSize {
+            width: (size.width as f64 * args.scale).round() as usize,
+            height: (size.height as f64 * args.scale).round() as usize,
+        };
+    }
+
     let start = args.start_frame.min(frames.len());
     let end = if args.max_frames == 0 {
         frames.len()
@@ -165,7 +186,13 @@ fn main() -> Result<()> {
     let frames = &frames[start..end];
     anyhow::ensure!(!frames.is_empty(), "empty frame window");
 
-    let mut system = SlamSystem::build(SystemConfig::default(), SensorRig::mono(camera, size))?;
+    let mut config = SystemConfig::default();
+    if let Some(orb) = config.pipeline.orb_mut() {
+        match &mut orb.frontend {
+            FrontendConfig::Orb(frontend) => frontend.n_keypoints = args.keypoints,
+        }
+    }
+    let mut system = SlamSystem::build(config, SensorRig::mono(camera, size))?;
 
     let mut traj = BufWriter::new(File::create(&args.trajectory_out)?);
     let mut latency = BufWriter::new(File::create(&args.latency_out)?);
@@ -190,14 +217,23 @@ fn main() -> Result<()> {
             }
         }
 
-        let img = image::open(&frame.path)
+        let decoded = image::open(&frame.path)
             .with_context(|| format!("open {}", frame.path.display()))?
             .to_luma8();
-        let (w, h) = img.dimensions();
+        let img = if (args.scale - 1.0).abs() > f64::EPSILON {
+            image::imageops::resize(
+                &decoded,
+                size.width as u32,
+                size.height as u32,
+                image::imageops::FilterType::Triangle,
+            )
+        } else {
+            decoded
+        };
         let image = Image::<u8, 1>::from_size_slice(
             ImageSize {
-                width: w as usize,
-                height: h as usize,
+                width: img.width() as usize,
+                height: img.height() as usize,
             },
             img.as_raw(),
         )?;

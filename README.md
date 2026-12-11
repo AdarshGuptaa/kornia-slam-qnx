@@ -57,7 +57,8 @@ sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
 | Check | Result |
 |---|---|
 | Host build, Linux | pass |
-| Host run, V1_01_easy, 300 frames, unpaced | 0 errors, 191 poses, p50 39.2 ms |
+| Host run, V1_01_easy, 300 frames, native 752×480, 30 Hz | 172/300 late, p50 39.2 ms |
+| Host run, same window, 0.5 scale + 500 keypoints, 30 Hz | 4/300 late, p50 20.8 ms, p95 29.5 ms |
 | QNX cross-build, `x86_64-pc-qnx` | pass, 12 MB QNX ELF |
 | QNX runtime in QEMU | pending |
 
@@ -106,15 +107,20 @@ Run a short EuRoC window:
 ```bash
 scripts/fetch-demo-data.sh MH_01_easy
 cargo run --release -p qnx-slam -- \
-  --data data/euroc/MH_01_easy \
-  --max-frames 200 \
+  --data data/euroc/V1_01_easy \
+  --max-frames 300 \
   --rate 30 \
+  --scale 0.5 \
+  --keypoints 500 \
   --trajectory-out traj-linux.txt \
   --latency-out latency-linux.csv
 ```
 
 `--rate 0` processes frames as fast as possible. `--sched-fifo` requests
-`SCHED_FIFO` (root or `CAP_SYS_NICE` on Linux).
+`SCHED_FIFO` (root or `CAP_SYS_NICE` on Linux). `--scale` rescales the image and
+the intrinsics together; `--keypoints` sets the ORB budget. The demo profile is
+`--scale 0.5 --keypoints 500`, which holds 30 Hz on the host; native 752×480
+needs about 40 ms per frame.
 
 ## Build for QNX
 
@@ -146,9 +152,11 @@ grep 'Startup complete' output/qemu.out
 
 cd -
 scripts/qnx-run.sh target/x86_64-pc-qnx/release/qnx-slam -- \
-  --data /data/euroc/MH_01_easy \
-  --max-frames 200 \
+  --data /data/euroc/V1_01_easy \
+  --max-frames 300 \
   --rate 30 \
+  --scale 0.5 \
+  --keypoints 500 \
   --sched-fifo \
   --trajectory-out /data/traj-qnx.txt \
   --latency-out /data/latency-qnx.csv
