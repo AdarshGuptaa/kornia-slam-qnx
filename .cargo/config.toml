@@ -1,0 +1,12 @@
+[target.x86_64-pc-qnx]
+linker = "qcc"
+
+# C build scripts in the dependency graph (if any) must use the QNX compiler
+# driver, not the host gcc. The target is x86_64 QNX 8, so the qcc variant is
+# gcc_ntox86_64. These are consumed by the cc/cc-rs crate.
+[env]
+CC_x86_64_pc_qnx = "qcc"
+CFLAGS_x86_64_pc_qnx = "-Vgcc_ntox86_64"
+CXX_x86_64_pc_qnx = "q++"
+CXXFLAGS_x86_64_pc_qnx = "-Vgcc_ntox86_64_cxx"
+AR_x86_64_pc_qnx = "ntox86_64-ar"

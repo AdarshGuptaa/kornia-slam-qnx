@@ -1,0 +1,10 @@
+kornia-slam-qnx
+Copyright 2026 Adarsh Gupta
+
+This product includes software developed by kornia.org:
+
+  kornia-slam  https://github.com/kornia/kornia-slam  Apache-2.0
+  kornia-rs    https://github.com/kornia/kornia-rs    Apache-2.0
+
+The QNX build configuration and porting notes in this repository are original
+work by the kornia-slam-qnx contributors and are licensed under Apache-2.0.

@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["apps/qnx-slam"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+repository = "https://github.com/AdarshGuptaa/kornia-slam-qnx"
+authors = ["Adarsh Gupta <adarshguptatiger2006@gmail.com>"]
+
+[workspace.dependencies]
+kornia-slam = { git = "https://github.com/kornia/kornia-slam", rev = "a2b672d568f50019fffb2ae3603a1dbb9f29fb2b" }
+kornia-3d = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }
+kornia-image = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }
+kornia-algebra = { git = "https://github.com/kornia/kornia-rs", rev = "1740a10877f8812607008d4ff2e79b0a13c2fb84" }

@@ -1,0 +1,6 @@
+# x86_64-pc-qnx is a tier-3 target: no prebuilt std. Build it from rust-src.
+# Stay on this dated nightly because tier-3 QNX support can regress between
+# nightlies. This is the same toolchain used by the QNX 8 tailscale port.
+[toolchain]
+channel = "nightly-2026-11-09"
+components = ["rust-src"]

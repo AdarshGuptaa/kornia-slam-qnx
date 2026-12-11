@@ -1,0 +1,191 @@
+# kornia-slam-qnx
+
+Real-time monocular SLAM in Rust, ported to **QNX 8.0** and demonstrated on a
+QEMU x86_64 target.
+
+[Upstream: kornia-slam](https://github.com/kornia/kornia-slam) · Apache-2.0 ·
+QNX Global Hackathon 2026
+
+> **Status: bring-up.** QNX SDP 8.0 is installed, the host runner builds, and
+> the first `x86_64-pc-qnx` build is in progress. QNX runtime results, latency
+> measurements, and benchmark tables are added here as they land. Nothing in
+> this README claims a QNX result that has not been reproduced.
+
+## Why QNX
+
+SLAM has a per-frame deadline. A late pose is a navigation failure, not a slow
+frame. QNX provides strict priority scheduling, bounded interrupt latency, and
+native message passing. This port runs the same kornia-slam estimator on QNX,
+Linux, and Windows so the accuracy can be compared like for like, then measures
+whether the QNX run holds a 30 Hz deadline under load.
+
+The demo replays a public EuRoC sequence instead of using a live camera. That
+is deliberate: the sensor data is reproducible, and the interesting claim is
+about the operating system, not the dataset.
+
+## What runs
+
+- `kornia-slam`'s `SlamSystem` with the monocular `OrbSlam` pipeline.
+- A small EuRoC cam0 reader and TUM trajectory writer in `apps/qnx-slam`.
+- Optional `SCHED_FIFO` (`--sched-fifo`) with per-frame latency logging.
+- A QNX build that does not use GStreamer, turbojpeg, Rerun, or a camera stack.
+
+The upstream `kornia-slam-app` is **not** part of the QNX build. Its Rerun/TUI
+and live-camera dependencies are host-only and would add porting surface without
+helping the demo.
+
+## Target and toolchain
+
+| Item | Value |
+|---|---|
+| QNX version | QNX SDP 8.0.x (exact build recorded in `PORTING.md`) |
+| Target | QEMU x86_64 (`qemu-system-x86_64`), image built with `mkqnximage` |
+| Rust | `nightly-2026-11-09`, `x86_64-pc-qnx` |
+| Standard library | `-Zbuild-std=std,panic_abort` from `rust-src` |
+| QNX compiler | `qcc` 12.2.0, `gcc_ntox86_64` |
+| Upstream pin | `kornia-slam` `a2b672d568f50019fffb2ae3603a1dbb9f29fb2b` |
+
+QNX's packaged Rust compiler is older than kornia-slam's MSRV (1.89 for the
+libraries, 1.91 for the app), so the port uses upstream nightly and builds the
+target standard library. Upstream names the QNX 8 target `x86_64-pc-qnx` and
+sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
+1.85 toolchain.
+
+## Architecture
+
+```
+EuRoC cam0 PNGs + sensor.yaml
+        │
+        ▼
+apps/qnx-slam  ──  Image<u8, 1>  ──►  SlamSystem::process_image
+        │                                      │
+        │                                      ▼
+        │                              TrackingResult
+        │                          pose_world_to_cam
+        ▼                                      │
+latency.csv  ◄── per-frame Instant        traj.txt (TUM)
+```
+
+The QNX-specific path is the scheduler and the deploy layer, not a fork of the
+estimator: `.cargo/config.toml`, `scripts/qnx-build.sh`, `scripts/qnx-run.sh`,
+and `apps/qnx-slam/src/rt.rs`.
+
+## Repository layout
+
+```
+apps/qnx-slam/      EuRoC replay harness, TUM output, SCHED_FIFO hook
+scripts/            QNX build, VM image, deploy, dataset download
+bench/              benchmark protocol and result tables
+docs/               architecture and results
+PORTINGPLAN.md      workstreams, milestones, benchmark matrix
+PORTING.md          every QNX change and why
+```
+
+## Build on the host (Linux or Windows)
+
+The runner builds as a normal Rust binary; QNX is a separate target.
+
+```bash
+cargo build --release -p qnx-slam
+```
+
+Run a short EuRoC window:
+
+```bash
+scripts/fetch-demo-data.sh MH_01_easy
+cargo run --release -p qnx-slam -- \
+  --data data/euroc/MH_01_easy \
+  --max-frames 200 \
+  --rate 30 \
+  --trajectory-out traj-linux.txt \
+  --latency-out latency-linux.csv
+```
+
+`--rate 0` processes frames as fast as possible. `--sched-fifo` requests
+`SCHED_FIFO` (root or `CAP_SYS_NICE` on Linux).
+
+## Build for QNX
+
+Prerequisites: QNX SDP 8.0 installed at `~/qnx800`, and the nightly toolchain
+from `rust-toolchain.toml`.
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+scripts/qnx-build.sh
+```
+
+The binary lands in `target/x86_64-pc-qnx/release/qnx-slam`.
+
+## Run in QEMU
+
+Create the target image once:
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+scripts/build-vm.sh
+```
+
+Boot it headless and deploy:
+
+```bash
+cd ~/qnxprojects/targets/qemu-qnx800-x86_64
+mkqnximage --run=-h
+grep 'Startup complete' output/qemu.out
+
+cd -
+scripts/qnx-run.sh target/x86_64-pc-qnx/release/qnx-slam -- \
+  --data /data/euroc/MH_01_easy \
+  --max-frames 200 \
+  --rate 30 \
+  --sched-fifo \
+  --trajectory-out /data/traj-qnx.txt \
+  --latency-out /data/latency-qnx.csv
+```
+
+Copy the dataset into the VM once with `scp` (the image script reserves a 4 GB
+data partition), or use a shared path in your own QEMU invocation.
+
+## Benchmarks
+
+The protocol is in [`bench/README.md`](bench/README.md) and
+[`PORTINGPLAN.md`](PORTINGPLAN.md). The short version:
+
+- **Accuracy:** ATE SE(3) RMSE and RPE 1 s / 10 s on EuRoC. The same sequence
+  and frame window on QNX, Linux, and Windows should produce the same numbers;
+  that is the correctness check for the port.
+- **Timing:** per-frame p50/p95/p99, max, and 30 Hz deadline misses, with and
+  without a CPU hog.
+- **Pipelines:** monocular `OrbSlam`, stereo `OrbSlam`, stereo+IMU `Vio`, and
+  loop-closing `OrbSlam`, where the host build supports them.
+- **Fairness:** QNX runs in QEMU; Linux and Windows can run bare metal. Raw
+  wall time is labelled by platform and is not presented as "QNX is faster".
+
+Results are written to `bench/` and summarised in `docs/results.md`.
+
+## Verify the QNX connection
+
+Reviewers can check these files directly:
+
+- `.cargo/config.toml` — QNX target, `qcc` linker, C toolchain environment.
+- `rust-toolchain.toml` — pinned nightly plus `rust-src` for `build-std`.
+- `scripts/qnx-build.sh` — the exact `x86_64-pc-qnx` build command.
+- `scripts/build-vm.sh` — `mkqnximage` invocation for the QEMU target.
+- `scripts/qnx-run.sh` — `scp` plus `ssh` deploy to the running QNX VM.
+- `apps/qnx-slam/src/rt.rs` — `SCHED_FIFO` via `sched_setscheduler`.
+- `apps/qnx-slam/src/main.rs` — EuRoC replay, `SlamSystem`, latency CSV.
+- `PORTING.md` — every QNX-specific change, with dates and reasons.
+
+The runtime evidence is the QEMU console (`Startup complete`, `uname -a`), the
+`qnx-slam` binary running on QNX, and the generated `latency-qnx.csv` and
+`traj-qnx.txt`.
+
+## Hackathon
+
+- **Category:** Open-Source Contribution & Ports.
+- **Upstream:** https://github.com/kornia/kornia-slam
+- **Upstream PR:** _to be added if a QNX change is accepted upstream._
+- **Demo video:** _to be added (under 3 minutes)._
+
+## License
+
+Apache-2.0. `kornia-slam` and `kornia-rs` are Apache-2.0; see [`NOTICE`](NOTICE).

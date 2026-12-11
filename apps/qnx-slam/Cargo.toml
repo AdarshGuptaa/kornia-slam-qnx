@@ -1,0 +1,25 @@
+[package]
+name = "qnx-slam"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "EuRoC replay harness for kornia-slam, with QNX real-time scheduling"
+publish = false
+
+[dependencies]
+kornia-slam.workspace = true
+kornia-3d.workspace = true
+kornia-image.workspace = true
+kornia-algebra.workspace = true
+
+anyhow = "1"
+argh = "0.1"
+image = "0.25"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

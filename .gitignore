@@ -1,0 +1,9 @@
+/target
+/data
+/weights
+
+*.bin
+*.log
+*.zip
+
+/bench/**/runs/
