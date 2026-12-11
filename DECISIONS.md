@@ -372,7 +372,7 @@ what changed, but why the current shape is the way it is.
 #### D-018 — Demo at 25 Hz; report 20 Hz and 30 Hz honestly
 
 - **Date:** 2026-12-11
-- **Status:** accepted
+- **Status:** superseded by D-034; 20 Hz is now the native headline, 25/30 are stress.
 - **Context:** 30 Hz shows keyframe/local-mapping bursts. 20 Hz is clean but
   slower. 25 Hz is a credible sensor rate with almost no misses.
 - **Decision:** Use 25 Hz for the live demo and video. Report 20 Hz (zero
@@ -617,7 +617,8 @@ what changed, but why the current shape is the way it is.
   frames also accumulates lateness after one overrun.
 - **Decision:** Make `--pace timestamps` the native mode and use 20 Hz as the
   headline. Keep 25/30 Hz as explicitly labelled stress runs. Do not drop late
-  frames by default; `--drop-late` is available for a real-time variant.
+  frames by default; `--drop-late` is available for a real-time variant. This
+  supersedes D-018's 25 Hz demo profile.
 - **Alternatives:** Keep 25 Hz as the headline; use only fixed rate; use the
   upstream app's `--pace-timestamps` instead of the runner.
 - **Why:** The sensor rate is 20 Hz. A 25 Hz result answers a stress question,
@@ -705,8 +706,9 @@ what changed, but why the current shape is the way it is.
   cite QNX docs only.
 - **Why:** It is small, QNX-native, and gives a measured number without
   destabilising the working SLAM path.
-- **Consequences:** 10,000 iterations: p50 3.97 µs, p99 7.68 µs. The full
-  replay/SLAM process split is still future work.
+- **Consequences:** 10,000 iterations: p50 3.97–4.01 µs, p99 7.68–8.02 µs
+  across two runs; one run had a 677 µs outlier. The full replay/SLAM process
+  split is still future work.
 
 #### D-040 — Scope the “all QNX improvements” pass honestly
 
@@ -764,6 +766,9 @@ These were considered and deliberately not chosen.
 | `5380c4e` | Docs updated with verified QNX results |
 | `12ecd6e` | Live Rerun telemetry, tests, full-sequence benchmark |
 | `7cf2a7f` | Rerun demo screenshot in README and results |
+| `d4c271e` | Development decision log |
+| `14f6077` | Downgrade-vs-nightly toolchain decision |
+| `75d3a9d` | Native pacing, QNX stress, fault injection, IPC benchmarks |
 
 ## Open decisions and next steps
 

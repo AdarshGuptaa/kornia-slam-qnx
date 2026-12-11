@@ -64,8 +64,8 @@ evidence, not a headline.
 
 ATE is not monotonic across rates. The estimator is stochastic (RANSAC) and
 local mapping is asynchronous, so a different schedule can pick a different
-keyframe and a different map. Full runs diverge; the 300-frame window happened
-to be identical across 20/25/30 Hz.
+keyframe and a different map. Earlier 300-frame runs happened to be identical
+across 20/25/30 Hz; full runs diverge.
 
 ## QNX real-time experiments
 
@@ -101,12 +101,14 @@ losing the run. Injected delays show up directly in `lateness` and `missed`.
 `apps/qnx-msg` measures a 64-byte `MsgSend` / `MsgReceive` / `MsgReply`
 round trip on the QNX VM.
 
-| Iterations | p50 | p95 | p99 | max |
-|---:|---:|---:|---:|---:|
-| 10,000 | 3.97 µs | 5.33 µs | 7.68 µs | 676.99 µs |
+| Run | p50 | p95 | p99 | max |
+|---|---:|---:|---:|---:|
+| 10,000 iterations | 3.97 µs | 5.33 µs | 7.68 µs | 676.99 µs |
+| 10,000 iterations | 4.01 µs | 5.11 µs | 8.02 µs | 28.44 µs |
 
-The median IPC round trip is about 4 µs. That is the path a separate sensor
-replay process would use to hand frames to the SLAM process.
+The median IPC round trip is about 4 µs. One run had a 677 µs outlier; the
+other stayed under 29 µs. That is the path a separate sensor replay process
+would use to hand frames to the SLAM process.
 
 ## Memory
 

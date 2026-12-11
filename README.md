@@ -26,10 +26,10 @@ headless; Rerun runs on the Linux host and receives telemetry over SSH.
 
 SLAM has a per-frame deadline. A late pose is a navigation failure, not a slow
 frame. QNX provides strict priority scheduling, bounded interrupt latency, and
-native message passing. This port runs the same kornia-slam estimator on QNX,
-Linux, and Windows so the accuracy can be compared like for like, then measures
-whether the QNX run holds the sensor's 20 Hz deadline, and how it behaves at
-25/30 Hz stress rates.
+native message passing. This port runs the same kornia-slam estimator on QNX
+and Linux so the accuracy can be compared like for like, then measures whether
+the QNX run holds the sensor's 20 Hz deadline, and how it behaves at 25/30 Hz
+stress rates. Windows is a planned host benchmark, not a measured row yet.
 
 The demo replays a public EuRoC sequence instead of using a live camera. That
 is deliberate: the sensor data is reproducible, and the interesting claim is
@@ -80,7 +80,7 @@ period after the scheduled frame arrival.
 | QNX native 300 frames, `SCHED_FIFO` 10 | 2 missed, p99 total 46.3 ms |
 | QNX native 300 frames, 4 CPU hogs, FIFO 20 | 0 missed, p99 total 46.6 ms |
 | QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 total 151.2 ms |
-| QNX `MsgSend` round trip, 64 B | p50 3.97 µs, p99 7.68 µs |
+| QNX `MsgSend` round trip, 64 B | p50 3.97–4.01 µs, p99 7.68–8.02 µs |
 | Fault injection: drop / blank / +100 ms | 1 / 0 / 23 missed in 300 frames |
 
 ### Full-sequence benchmark
@@ -302,7 +302,7 @@ FIFO=1 PRIORITY=20 scripts/qnx-stress.sh
 FIFO=0 scripts/qnx-stress.sh
 
 # 10,000 MsgSend round trips on the QNX target
-ssh -p 2222 root@127.0.0.1 'cd /data/home/root/bin && ./qnx-msg 10000'
+scripts/qnx-msg.sh
 ```
 
 ## Verify the QNX connection
@@ -321,6 +321,7 @@ Reviewers can check these files directly:
 - `apps/qnx-slam/src/telemetry.rs` — JSON telemetry for the Rerun bridge.
 - `apps/qnx-hog/` — QNX CPU load generator.
 - `apps/qnx-msg/` — QNX `MsgSend` / `MsgReceive` round-trip benchmark.
+- `scripts/qnx-msg.sh` — deploy and run the IPC benchmark.
 - `scripts/rerun-demo.sh`, `tools/rerun_bridge.py` — host-side Rerun path.
 - `PORTING.md` — every QNX-specific change, with dates and reasons.
 - `DECISIONS.md` — why the toolchain, pacing, and QNX features are what they are.

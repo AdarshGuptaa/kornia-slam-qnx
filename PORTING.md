@@ -276,7 +276,8 @@ QNX stress, 300 native frames:
 Fault injection, 300 native frames: drop every 50th → 1 missed; blank every
 50th → 0 missed; delay every 50th by 100 ms → 23 missed.
 
-`qnx-msg`, 10,000 iterations, 64 bytes: p50 3.97 µs, p99 7.68 µs.
+`qnx-msg`, 10,000 iterations, 64 bytes: p50 3.97–4.01 µs, p99 7.68–8.02 µs
+across two runs; one run had a 677 µs outlier, the other 28 µs max.
 
 Memory: Linux full-sequence RSS 99.7 MB. QNX `pidin -p qnx-slam memory` during
 a run: code 10 MB, data 5.4 MB, stack 512 KB–2 MB per thread, 6 threads.
