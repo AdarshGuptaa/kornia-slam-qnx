@@ -1,0 +1,189 @@
+//! Newline-delimited JSON telemetry for the host-side Rerun bridge.
+//!
+//! The QNX target has no display. This module lets the runner print a small
+//! stream of events on stdout while the host draws them. Telemetry is
+//! best-effort: a closed pipe or a slow reader disables it instead of failing
+//! the SLAM run.
+
+use std::io::Write;
+
+use kornia_3d::pose::Pose3d;
+use kornia_algebra::SO3F64;
+use serde::Serialize;
+
+/// One telemetry event. `t` is the discriminator, so the stream is
+/// self-describing and the host can ignore event kinds it does not know.
+#[derive(Debug, Serialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Event<'a> {
+    /// Camera intrinsics and image size, sent once at startup.
+    Rig {
+        fx: f64,
+        fy: f64,
+        cx: f64,
+        cy: f64,
+        width: usize,
+        height: usize,
+    },
+    /// One processed frame.
+    Frame {
+        i: usize,
+        ts: u64,
+        /// Camera-to-world translation.
+        p: [f64; 3],
+        /// Camera-to-world quaternion, xyzw.
+        q: [f64; 4],
+        ms: f64,
+        status: &'a str,
+        kf: usize,
+    },
+    /// 2D keypoints in image pixels.
+    Keypoints { i: usize, xy: &'a [[f32; 2]] },
+    /// World-frame map points, usually sent on a keyframe.
+    Map { i: usize, pts: Vec<[f32; 3]> },
+    /// End-of-run counters.
+    Summary {
+        frames: usize,
+        errors: usize,
+        misses: usize,
+        p50: f64,
+        p95: f64,
+        p99: f64,
+        max: f64,
+    },
+}
+
+/// Writes events as JSON lines and disables itself on the first I/O error.
+pub struct Telemetry<W: Write> {
+    out: W,
+    enabled: bool,
+}
+
+impl<W: Write> Telemetry<W> {
+    pub fn new(out: W) -> Self {
+        Self { out, enabled: true }
+    }
+
+    pub fn send(&mut self, event: &Event<'_>) {
+        if !self.enabled {
+            return;
+        }
+        let ok = serde_json::to_writer(&mut self.out, event).is_ok()
+            && self.out.write_all(b"\n").is_ok()
+            && self.out.flush().is_ok();
+        if !ok {
+            // The operator station went away. Keep navigating; drop telemetry.
+            self.enabled = false;
+        }
+    }
+}
+
+/// Camera-to-world pose from the estimator's world-to-camera pose.
+pub fn camera_to_world(pose_world_to_cam: &Pose3d) -> Pose3d {
+    pose_world_to_cam.inverse()
+}
+
+/// Unit quaternion in xyzw order, matching Rerun's Python `Quaternion`.
+pub fn quat_xyzw(pose: &Pose3d) -> [f64; 4] {
+    let q = SO3F64::from_matrix(&pose.rotation).to_array();
+    let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if norm == 0.0 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    q.map(|v| v / norm)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use kornia_algebra::{Mat3F64, Vec3F64};
+
+    use super::*;
+
+    #[test]
+    fn frame_serializes_with_discriminator() {
+        let mut buf = Vec::new();
+        let mut tel = Telemetry::new(&mut buf);
+        tel.send(&Event::Frame {
+            i: 42,
+            ts: 123,
+            p: [1.0, 2.0, 3.0],
+            q: [0.0, 0.0, 0.0, 1.0],
+            ms: 4.5,
+            status: "Tracked",
+            kf: 40,
+        });
+        let value: serde_json::Value = serde_json::from_slice(&buf).unwrap();
+        assert_eq!(value["t"], "frame");
+        assert_eq!(value["i"], 42);
+        assert_eq!(value["status"], "Tracked");
+        assert_eq!(value["p"][2], 3.0);
+    }
+
+    #[test]
+    fn identity_rotation_is_xyzw_identity() {
+        let pose = Pose3d::new(Mat3F64::IDENTITY, Vec3F64::ZERO);
+        assert_eq!(quat_xyzw(&pose), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn camera_to_world_inverts_translation() {
+        let pose = Pose3d::new(Mat3F64::IDENTITY, Vec3F64::new(1.0, 0.0, 0.0));
+        let world = camera_to_world(&pose);
+        assert_eq!(world.translation.x, -1.0);
+    }
+
+    #[test]
+    fn summary_serializes() {
+        let mut buf = Vec::new();
+        let mut tel = Telemetry::new(&mut buf);
+        tel.send(&Event::Summary {
+            frames: 300,
+            errors: 0,
+            misses: 1,
+            p50: 24.0,
+            p95: 34.2,
+            p99: 37.2,
+            max: 40.2,
+        });
+        let value: serde_json::Value = serde_json::from_slice(&buf).unwrap();
+        assert_eq!(value["t"], "summary");
+        assert_eq!(value["misses"], 1);
+    }
+
+    #[test]
+    fn a_broken_pipe_disables_telemetry_without_panicking() {
+        struct Failing;
+        impl Write for Failing {
+            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "closed"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut tel = Telemetry::new(Failing);
+        tel.send(&Event::Frame {
+            i: 0,
+            ts: 0,
+            p: [0.0; 3],
+            q: [0.0, 0.0, 0.0, 1.0],
+            ms: 1.0,
+            status: "Tracked",
+            kf: 0,
+        });
+        assert!(!tel.enabled);
+        // A second send is a no-op, not another write attempt.
+        tel.send(&Event::Summary {
+            frames: 0,
+            errors: 0,
+            misses: 0,
+            p50: 0.0,
+            p95: 0.0,
+            p99: 0.0,
+            max: 0.0,
+        });
+    }
+}

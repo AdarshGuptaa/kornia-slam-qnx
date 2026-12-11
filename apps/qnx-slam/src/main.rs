@@ -2,10 +2,11 @@
 //!
 //! This is the QNX port's harness, not a replacement for `kornia-slam-app`.
 //! It loads one EuRoC cam0 stream, feeds the frames to `SlamSystem`, writes a
-//! TUM trajectory, and records per-frame latency so the scheduling behaviour
-//! on QNX can be measured against Linux and Windows.
+//! TUM trajectory, records per-frame latency, and optionally emits JSON
+//! telemetry for the host-side Rerun bridge.
 
 mod rt;
+mod telemetry;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
@@ -14,7 +15,6 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use argh::FromArgs;
-use kornia_algebra::SO3F64;
 use kornia_3d::camera::PinholeCamera;
 use kornia_3d::pose::Pose3d;
 use kornia_image::{Image, ImageSize};
@@ -56,6 +56,18 @@ struct Args {
     /// per-frame latency CSV
     #[argh(option, default = "\"latency.csv\".to_string()")]
     latency_out: String,
+
+    /// emit newline-delimited json telemetry on stdout
+    #[argh(switch)]
+    telemetry: bool,
+
+    /// include 2d keypoints in telemetry
+    #[argh(switch)]
+    telemetry_keypoints: bool,
+
+    /// include map points in telemetry on keyframes
+    #[argh(switch)]
+    telemetry_map: bool,
 
     /// request sched_fifo for this process (QNX and Linux)
     #[argh(switch)]
@@ -130,14 +142,12 @@ fn finite(pose: &Pose3d) -> bool {
 }
 
 fn write_pose(out: &mut impl Write, timestamp_ns: u64, pose_world_to_cam: &Pose3d) -> Result<()> {
-    let world_from_cam = pose_world_to_cam.inverse();
+    let world_from_cam = telemetry::camera_to_world(pose_world_to_cam);
     if !finite(&world_from_cam) {
         return Ok(());
     }
     let t = world_from_cam.translation;
-    let q = SO3F64::from_matrix(&world_from_cam.rotation).to_array();
-    let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let [qx, qy, qz, qw] = q.map(|v| v / norm);
+    let [qx, qy, qz, qw] = telemetry::quat_xyzw(&world_from_cam);
     writeln!(
         out,
         "{timestamp_ns} {:.9} {:.9} {:.9} {qx:.9} {qy:.9} {qz:.9} {qw:.9}",
@@ -152,6 +162,14 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     }
     let idx = ((sorted.len() - 1) as f64 * p).round() as usize;
     sorted[idx]
+}
+
+fn status_str(status: TrackingStatus) -> &'static str {
+    match status {
+        TrackingStatus::Tracked => "Tracked",
+        TrackingStatus::KeyframeAccepted => "KeyframeAccepted",
+        TrackingStatus::Skipped => "Skipped",
+    }
 }
 
 fn main() -> Result<()> {
@@ -176,6 +194,14 @@ fn main() -> Result<()> {
             height: (size.height as f64 * args.scale).round() as usize,
         };
     }
+    let rig = (
+        camera.fx,
+        camera.fy,
+        camera.cx,
+        camera.cy,
+        size.width,
+        size.height,
+    );
 
     let start = args.start_frame.min(frames.len());
     let end = if args.max_frames == 0 {
@@ -193,6 +219,21 @@ fn main() -> Result<()> {
         }
     }
     let mut system = SlamSystem::build(config, SensorRig::mono(camera, size))?;
+
+    let mut tel = if args.telemetry {
+        let mut telemetry_out = telemetry::Telemetry::new(std::io::stdout());
+        telemetry_out.send(&telemetry::Event::Rig {
+            fx: rig.0,
+            fy: rig.1,
+            cx: rig.2,
+            cy: rig.3,
+            width: rig.4,
+            height: rig.5,
+        });
+        Some(telemetry_out)
+    } else {
+        None
+    };
 
     let mut traj = BufWriter::new(File::create(&args.trajectory_out)?);
     let mut latency = BufWriter::new(File::create(&args.latency_out)?);
@@ -251,6 +292,49 @@ fn main() -> Result<()> {
                 if result.status != TrackingStatus::Skipped {
                     write_pose(&mut traj, frame.timestamp_ns, &result.pose_world_to_cam)?;
                 }
+
+                let world = telemetry::camera_to_world(&result.pose_world_to_cam);
+                if let Some(t) = tel.as_mut() {
+                    if finite(&world) {
+                        t.send(&telemetry::Event::Frame {
+                            i: start + idx,
+                            ts: frame.timestamp_ns,
+                            p: [
+                                world.translation.x,
+                                world.translation.y,
+                                world.translation.z,
+                            ],
+                            q: telemetry::quat_xyzw(&world),
+                            ms,
+                            status: status_str(result.status),
+                            kf: system.current_keyframe_idx().unwrap_or(start + idx),
+                        });
+                    }
+                    if args.telemetry_keypoints {
+                        let keypoints = system.frontend_observation().keypoints_xy.clone();
+                        t.send(&telemetry::Event::Keypoints {
+                            i: start + idx,
+                            xy: &keypoints,
+                        });
+                    }
+                    if args.telemetry_map && result.status == TrackingStatus::KeyframeAccepted {
+                        let mut pts = Vec::new();
+                        system.with_map_points(|map| {
+                            pts.extend(map.iter().filter(|p| !p.culled).take(5000).map(|p| {
+                                [
+                                    p.position.x as f32,
+                                    p.position.y as f32,
+                                    p.position.z as f32,
+                                ]
+                            }));
+                        });
+                        t.send(&telemetry::Event::Map {
+                            i: start + idx,
+                            pts,
+                        });
+                    }
+                }
+
                 writeln!(
                     latency,
                     "{},{},{:.3},{:?}",
@@ -279,14 +363,29 @@ fn main() -> Result<()> {
 
     times.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let n = times.len();
-    println!(
+    let p50 = percentile(&times, 0.50);
+    let p95 = percentile(&times, 0.95);
+    let p99 = percentile(&times, 0.99);
+    let max = times.last().copied().unwrap_or(0.0);
+    let summary = format!(
         "frames={n} errors={errors} deadline_ms={deadline_ms:.1} misses={misses} \
-         p50={:.1}ms p95={:.1}ms p99={:.1}ms max={:.1}ms",
-        percentile(&times, 0.50),
-        percentile(&times, 0.95),
-        percentile(&times, 0.99),
-        times.last().copied().unwrap_or(0.0),
+         p50={p50:.1}ms p95={p95:.1}ms p99={p99:.1}ms max={max:.1}ms"
     );
+
+    if let Some(t) = tel.as_mut() {
+        t.send(&telemetry::Event::Summary {
+            frames: n,
+            errors,
+            misses,
+            p50,
+            p95,
+            p99,
+            max,
+        });
+        eprintln!("{summary}");
+    } else {
+        println!("{summary}");
+    }
 
     Ok(())
 }

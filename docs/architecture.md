@@ -21,6 +21,24 @@ sessions, live OAK-D/UVC cameras. Those are useful on a workstation and mostly
 irrelevant to a QNX port. The runner keeps the QNX dependency surface to the
 estimator and a pure-Rust image decoder.
 
+## Telemetry path
+
+The QNX target has no display and no Rerun dependency.
+
+`apps/qnx-slam/src/telemetry.rs` writes newline-delimited JSON on stdout:
+rig, frame pose/timing, keypoints, map points, and a summary.
+
+The host reads that stream over SSH and `tools/rerun_bridge.py` logs it to
+Rerun. The bridge loads the matching PNG from the host dataset, so images do
+not cross the network.
+
+```text
+QNX runner  ──stdout JSON──►  ssh  ──►  rerun_bridge.py  ──►  Rerun viewer
+```
+
+`scripts/rerun-demo.sh` deploys the binary and starts the pipe. Telemetry is
+best-effort: a broken pipe disables the stream instead of failing the run.
+
 ## QNX-specific pieces
 
 - `scripts/qnx-build.sh` sources `qnxsdp-env.sh`, then builds

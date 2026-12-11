@@ -60,3 +60,47 @@ QNX_HOST_IP=127.0.0.1 QNX_PORT=2222 scripts/qnx-run.sh \
 The demo dataset is a 400-frame cam0 subset (140 MB) copied to `/data/euroc`.
 Scoring runs on the host against the full sequence's ground truth, because the
 subset carries only the cam0 frames the runner needs.
+
+## Full-sequence benchmark — EuRoC `V1_01_easy`
+
+This is the whole 2912-frame sequence, not a startup window. The runner uses
+cam0 only, monocular `OrbSlam`, no loop closure, `--scale 0.5 --keypoints 400`.
+The QNX VM is the same QEMU/KVM target; Linux is bare metal.
+
+| Platform | Rate | Late / 2912 | p50 | p95 | p99 | max | Tracked | ATE SE(3) | ATE Sim(3) | Jumps |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Linux | 25 Hz | 0 | 19.8 ms | 26.8 ms | 31.0 ms | 35.2 ms | 95.57 % | 1.282 m | 0.867 m | 0 |
+| Linux | 30 Hz | 8 | 18.0 ms | 25.3 ms | 29.1 ms | 42.3 ms | 92.24 % | 1.535 m | 1.448 m | 1 |
+| QNX | 25 Hz | 22 | 23.9 ms | 34.6 ms | 39.1 ms | 48.3 ms | 92.79 % | 1.543 m | 1.457 m | 1 |
+| QNX | 30 Hz | 319 | 26.0 ms | 36.2 ms | 41.1 ms | 51.6 ms | 95.54 % | 1.353 m | 0.810 m | 0 |
+
+The 30 Hz QNX run tracks more frames and scores better than the 25 Hz QNX run.
+That is **RANSAC randomness**, not a scheduling benefit: the runs diverge after
+a few hundred frames, and a different keyframe changes the map. The 300-frame
+window happened to be identical across rates; the full sequence is not.
+
+This is monocular SLAM without loop closure, so the 1.2–1.5 m ATE is expected.
+The upstream `STATUS.md` numbers are stereo+IMU VIO/SLAM and are not directly
+comparable.
+
+Reproduce:
+
+```bash
+# Linux
+./target/release/qnx-slam --data data/euroc/V1_01_easy \
+  --max-frames 0 --rate 25 --scale 0.5 --keypoints 400 \
+  --trajectory-out /tmp/traj-full-linux.txt \
+  --latency-out /tmp/latency-full-linux.csv
+
+# QNX (VM running)
+QNX_HOST_IP=127.0.0.1 QNX_PORT=2222 scripts/qnx-run.sh \
+  target/x86_64-pc-qnx/release/qnx-slam \
+  --data /data/euroc/V1_01_easy \
+  --max-frames 0 --rate 25 --scale 0.5 --keypoints 400 --sched-fifo \
+  --trajectory-out /data/traj-full-qnx.txt \
+  --latency-out /data/latency-full-qnx.csv
+```
+
+The QNX image needs `--data-inodes=20000` for the full sequence. The default
+3000 inodes filled at 2561 cam0 images; `scripts/build-vm.sh` now passes 20000
+by default.

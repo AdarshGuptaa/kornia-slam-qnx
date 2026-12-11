@@ -2,6 +2,10 @@
 /data
 /weights
 /.venv
+/traj*.txt
+/latency*.csv
+__pycache__/
+*.pyc
 
 *.bin
 *.log

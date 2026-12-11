@@ -10,6 +10,7 @@ target_dir=${QNX_TARGET_DIR:-$HOME/qnxprojects/targets/qemu-qnx800-x86_64}
 ssh_ident=${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}
 hostname=${QNX_HOSTNAME:-qnx-slam}
 data_size=${QNX_DATA_SIZE:-4000}
+data_inodes=${QNX_DATA_INODES:-20000}
 
 mkdir -p "$target_dir"
 cd "$target_dir"
@@ -25,6 +26,7 @@ mkqnximage --type=qemu --arch=x86_64 \
   --hostname="$hostname" \
   --ssh-ident="$ssh_ident" \
   --data-size="$data_size" \
+  --data-inodes="$data_inodes" \
   "$@"
 
 echo "image ready in $target_dir"

@@ -176,6 +176,56 @@ window: 0.227 m SE(3), 0.045 m Sim(3), 0 jumps.
 No PR yet. The two dependency patches (`getrandom 0.3.4`, `atomic-wait 1.1.0`)
 are the upstream candidates.
 
+## 2026-12-12 — live telemetry, full-sequence benchmark, VM inodes
+
+### Telemetry
+
+- Added `apps/qnx-slam/src/telemetry.rs`: newline-delimited JSON events for
+  rig, frame pose/timing, keypoints, map points, and summary.
+- Added `--telemetry`, `--telemetry-keypoints`, `--telemetry-map`.
+- The human summary moves to stderr when telemetry is on, so stdout stays JSON.
+- Added `tools/rerun_bridge.py`, `tools/test_rerun_bridge.py`,
+  `scripts/rerun-demo.sh`, and `scripts/test-telemetry.sh`.
+- The bridge runs Rerun on the host; QNX has no Rerun dependency and no display.
+- A broken telemetry pipe disables telemetry; it does not stop SLAM.
+
+Tests:
+
+```
+cargo test -p qnx-slam          # 5 passed
+python -m unittest tools.test_rerun_bridge   # 4 passed
+scripts/test-telemetry.sh       # cargo + python + 10-frame pipe
+```
+
+### Full-sequence benchmark
+
+Full EuRoC `V1_01_easy`, 2912 frames, monocular `OrbSlam`, no loop closure,
+`--scale 0.5 --keypoints 400`.
+
+| Platform | Rate | Late | p50 | p95 | ATE SE(3) | Tracked |
+|---|---:|---:|---:|---:|---:|---:|
+| Linux | 25 Hz | 0 | 19.8 ms | 26.8 ms | 1.282 m | 95.57 % |
+| Linux | 30 Hz | 8 | 18.0 ms | 25.3 ms | 1.535 m | 92.24 % |
+| QNX | 25 Hz | 22 | 23.9 ms | 34.6 ms | 1.543 m | 92.79 % |
+| QNX | 30 Hz | 319 | 26.0 ms | 36.2 ms | 1.353 m | 95.54 % |
+
+The QNX 30 Hz run scores better than the 25 Hz run because RANSAC chose a
+different keyframe; it is not a scheduling effect. Full runs diverge after a
+few hundred frames.
+
+### VM inode limit
+
+The first full-sequence copy failed with `scp: dest open ... Failure`. The
+default QNX data partition had 3000 inodes and the copy stopped at 2561 cam0
+images. Rebuilt with:
+
+```
+mkqnximage ... --data-inodes=20000 --data-size=4000
+```
+
+`scripts/build-vm.sh` now passes `--data-inodes=20000` by default. The full
+dataset then copied cleanly (2.0 GB, 2912 cam0 frames).
+
 ## Template for later entries
 
 ```

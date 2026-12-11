@@ -119,9 +119,9 @@ Coordination rules:
 | Date | Workstream | State | Note |
 |---|---|---|---|
 | 2026-12-11 | A | done | SDP, QNX build, VM image, KVM boot, SSH all pass |
-| 2026-12-11 | B | done | monocular QNX run: 20 Hz 0 misses, 25 Hz 1 miss |
-| 2026-12-11 | C | in progress | host + QNX baselines recorded; Windows/stereo matrix pending |
-| 2026-12-11 | D | in progress | README, plan, log, results published |
+| 2026-12-11 | B | done | monocular QNX run; full 2912-frame sequence runs |
+| 2026-12-12 | C | in progress | full EuRoC Linux/QNX recorded; Windows/stereo pending |
+| 2026-12-12 | D | in progress | telemetry bridge, tests, README, results published |
 
 ## 7. Milestones
 

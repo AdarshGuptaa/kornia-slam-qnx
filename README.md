@@ -6,10 +6,12 @@ QEMU x86_64 target.
 [Upstream: kornia-slam](https://github.com/kornia/kornia-slam) · Apache-2.0 ·
 QNX Global Hackathon 2026
 
-> **Status: QNX demo runs.** The monocular runner builds for `x86_64-pc-qnx`
-> and runs in a QNX 8.0 QEMU target under `SCHED_FIFO`. On a 300-frame EuRoC
-> window it misses 1 frame at 25 Hz and 0 at 20 Hz. The trajectory is identical
-> across replay rates; only the scheduling changes.
+> **Status: QNX demo and full-sequence benchmark run.** The monocular runner
+> builds for `x86_64-pc-qnx` and runs in a QNX 8.0 QEMU target under
+> `SCHED_FIFO`. On the full 2912-frame EuRoC `V1_01_easy` sequence it misses 22
+> frames at 25 Hz (ATE 1.543 m). Live Rerun telemetry is available on the host.
+> The 300-frame window is identical across replay rates; full runs diverge
+> through RANSAC, as expected.
 
 ## Why QNX
 
@@ -63,8 +65,19 @@ sets `target_os = "qnx"`; the old `x86_64-pc-nto-qnx800` name belongs to QNX's
 | QNX 8.0 QEMU, 0.5 scale + 400 kp, 25 Hz | 1/300 late, p50 24.0 ms, p95 34.2 ms, ATE 0.227 m |
 | QNX 8.0 QEMU, 0.5 scale + 400 kp, 20 Hz | 0/300 late, p50 25.0 ms, p95 37.3 ms |
 
-Full table: [`bench/results.csv`](bench/results.csv). The ATE is on the 300-frame
-startup window, not the full sequence.
+### Full-sequence benchmark
+
+EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure.
+
+| Platform | Rate | Late / 2912 | p50 | p95 | ATE SE(3) | Tracked |
+|---|---:|---:|---:|---:|---:|---:|
+| Linux bare metal | 25 Hz | 0 | 19.8 ms | 26.8 ms | 1.282 m | 95.57 % |
+| QNX 8.0 QEMU | 25 Hz | 22 | 23.9 ms | 34.6 ms | 1.543 m | 92.79 % |
+| QNX 8.0 QEMU | 30 Hz | 319 | 26.0 ms | 36.2 ms | 1.353 m | 95.54 % |
+
+Full table, RPE, and the stochasticity caveat: [`docs/results.md`](docs/results.md).
+The QNX 30 Hz run scores better than the 25 Hz run because RANSAC chose a
+different keyframe; it is not a scheduling benefit.
 
 ## Architecture
 
@@ -88,8 +101,9 @@ and `apps/qnx-slam/src/rt.rs`.
 ## Repository layout
 
 ```
-apps/qnx-slam/      EuRoC replay harness, TUM output, SCHED_FIFO hook
-scripts/            QNX build, VM image, deploy, dataset download
+apps/qnx-slam/      EuRoC replay harness, TUM output, SCHED_FIFO hook, telemetry
+tools/              host-side Rerun bridge and its tests
+scripts/            QNX build, VM image, deploy, dataset download, Rerun demo
 bench/              benchmark protocol and result tables
 docs/               architecture and results
 PORTINGPLAN.md      workstreams, milestones, benchmark matrix
@@ -182,13 +196,49 @@ and is pinned to a CPU set (`QNX_VM_CPUSET`, default `4-11`). For a system QEMU,
 `scripts/qnx-vm.sh` boots the image directly with QEMU user-mode networking.
 
 Copy the dataset into the VM once with `scp` (the image script reserves a 4 GB
-data partition), or use a shared path in your own QEMU invocation. The demo
-uses a 400-frame subset of `V1_01_easy`:
+data partition and 20,000 data inodes), or use a shared path in your own QEMU
+invocation:
 
 ```bash
 mkdir -p /data/euroc
-scp -P 2222 -r data/euroc/V1_01_easy-demo root@127.0.0.1:/data/euroc/
+scp -P 2222 -r data/euroc/V1_01_easy root@127.0.0.1:/data/euroc/
 ```
+
+For the full-sequence benchmark, use `--max-frames 0` and
+`--data /data/euroc/V1_01_easy`. The default 3000 inodes are too few for the
+2912 cam0 images plus the rest of the sequence; the image script now asks for
+20,000.
+
+## Live Rerun telemetry
+
+QNX stays headless. The runner prints newline-delimited JSON on stdout; the
+host bridge draws it in Rerun. The PNGs stay on the host, so only poses,
+keypoints, map points, and timing cross the SSH link.
+
+```bash
+.venv/bin/pip install -r tools/requirements.txt
+scripts/rerun-demo.sh
+```
+
+What appears in Rerun:
+
+- `world/trajectory` — growing 3D camera path
+- `world/camera` + `world/camera/pinhole` — current pose and intrinsics
+- `image` + `image/keypoints` — the matching EuRoC frame and ORB points
+- `world/map_points` — map points on keyframes
+- `timing/process_ms` — per-frame latency
+- `status` — `Tracked`, `KeyframeAccepted`, or `Skipped`
+
+Useful controls:
+
+```bash
+DRY_RUN=1 scripts/rerun-demo.sh     # parse only, no viewer
+MAX_FRAMES=100 scripts/rerun-demo.sh
+NO_SPAWN=1 scripts/rerun-demo.sh    # log without opening a window
+```
+
+Files: `apps/qnx-slam/src/telemetry.rs`, `tools/rerun_bridge.py`,
+`scripts/rerun-demo.sh`, and `scripts/test-telemetry.sh`.
 
 ## Benchmarks
 
