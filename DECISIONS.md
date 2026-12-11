@@ -805,6 +805,8 @@ These were considered and deliberately not chosen.
 | `c90c763` | Review fixes: retained artifacts, work/lateness split, RPE |
 | `231561f` | Review follow-up: failure accounting, hog policy, metadata |
 | `2d6d6ea` | Review close-out: failure stats, qnx-msg errors, metadata |
+| `a7ad59a` | Record final review commit in decision log |
+| `368fdce` | Identical-VM Linux benchmarks and Linux/QNX comparison |
 
 ## Open decisions and next steps
 
