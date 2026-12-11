@@ -32,7 +32,7 @@ mod imp {
     pub fn run(iters: usize) {
         if iters == 0 {
             eprintln!("qnx-msg: iterations must be greater than zero");
-            return;
+            std::process::exit(2);
         }
         let chid = unsafe { ChannelCreate(0) };
         assert!(chid >= 0, "ChannelCreate failed");
@@ -56,6 +56,8 @@ mod imp {
                 }
                 let rc = unsafe { MsgReply(rcvid, 0, reply.as_ptr(), reply.len()) };
                 if rc != 0 {
+                    // Unblock a client waiting on the dead channel.
+                    unsafe { ChannelDestroy(chid) };
                     break;
                 }
             }
@@ -76,7 +78,10 @@ mod imp {
                     reply.len(),
                 )
             };
-            assert!(rc >= 0, "MsgSend failed");
+            if rc < 0 {
+                eprintln!("qnx-msg: MsgSend failed: {}", std::io::Error::last_os_error());
+                break;
+            }
             samples.push(start.elapsed().as_secs_f64() * 1e6);
         }
         let _ = server.join();

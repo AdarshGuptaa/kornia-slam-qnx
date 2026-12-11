@@ -213,7 +213,8 @@ platform. The current demo is V1_01_easy, monocular cam0; MH_01 is next.
 - Stress run: four `qnx-hog` busy-spin threads; verify the hog is running
   before recording the result. Windows: equivalent burner.
 - Accuracy: `evo` (or upstream `scripts/eval/evaluate.py`) on the TUM file.
-- Output layout: `bench/<platform>/<pipeline>/<sequence>/run-<n>/`.
+- Output layout: raw artifacts under `bench/runs/`; aggregate table in
+  `bench/results.csv`.
 - Keep `bench/results.csv` as the single machine-readable table.
 
 ### 8.5 Fairness caveat

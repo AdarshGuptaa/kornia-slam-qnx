@@ -77,10 +77,15 @@ ssh "${ssh_opts[@]}" "root@$ip" \
 hog_ssh=$!
 sleep 2
 
-if ! ssh "${ssh_opts[@]}" "root@$ip" "pidin | grep qnx-hog | grep -v grep" >/dev/null; then
+if ! hog_pidin=$(ssh "${ssh_opts[@]}" "root@$ip" "pidin | grep qnx-hog | grep -v grep"); then
   echo "qnx-hog is not running; refusing to record an unloaded stress result" >&2
   exit 1
 fi
+if [ -z "$hog_pidin" ]; then
+  echo "qnx-hog is not running; refusing to record an unloaded stress result" >&2
+  exit 1
+fi
+printf '%s\n' "$hog_pidin" >"$out_dir/pidin.txt"
 
 fifo_args=()
 if [ "$fifo" = 1 ]; then
@@ -110,7 +115,11 @@ scp -q "${scp_opts[@]}" \
 {
   echo "date=$(date -Is)"
   echo "fifo=$fifo"
-  echo "priority=${PRIORITY:-20}"
+  if [ "$fifo" = 1 ]; then
+    echo "priority=${PRIORITY:-20}"
+  else
+    echo "priority=n/a"
+  fi
   echo "hog_threads=${HOG_THREADS:-4}"
   echo "hog_policy=SCHED_RR"
   echo "frames=${FRAMES:-300}"

@@ -1,0 +1,1 @@
+frames=296 errors=0 decode_errors=0 dropped=4 pace=Fixed sensor_hz=30.0 period_ms=33.3 missed=124 proc_misses=20 p50_work=28.5ms p95_work=38.7ms p99_work=42.6ms max_work=48.3ms p50_late=30.6ms p95_late=62.2ms p99_late=68.5ms max_late=74.9ms p50_proc=23.7ms p99_proc=37.4ms rss_kb=n/a

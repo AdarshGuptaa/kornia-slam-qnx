@@ -69,8 +69,8 @@ API is what the runner uses. See `DECISIONS.md` D-033.
 ## Current results
 
 EuRoC cam0 is a **20 Hz** stream. `--pace timestamps` is the native mode;
-25/30 Hz are stress replays. `missed` is end-to-end: pose output more than one
-period after the scheduled frame arrival.
+25/30 Hz are stress replays. `missed` means pose output arrived more than one
+period late, or the frame failed to decode/process.
 
 | Check | Result |
 |---|---|
@@ -82,7 +82,7 @@ period after the scheduled frame arrival.
 | QNX native 300 frames, 4 CPU hogs, FIFO 20 | 1 missed, p99 late 47.0 ms |
 | QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 late 11.5 s |
 | QNX `MsgSend` round trip, same-process 64 B | p50 3.97–4.01 µs, p99 7.68–8.02 µs |
-| Fault injection: drop / blank / +100 ms | 1 / 0 / 23 missed in 300 frames |
+| Fault injection: drop / blank / +100 ms | 1 / 0 / 23 missed (295 / 300 / 300 processed) |
 
 ### Full-sequence benchmark
 
@@ -98,8 +98,8 @@ EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure,
 | QNX 8.0 QEMU | fixed 25 Hz | 290 | 31.0 ms | 45.4 ms | 31.4 ms | 59.5 ms | 1.414 m | 94.99 % |
 | QNX 8.0 QEMU | fixed 30 Hz | 2401 | 34.2 ms | 82.1 ms | 222.2 ms | 18.5 s | 1.374 m | 95.50 % |
 
-Fixed-rate runs do not drop late frames, so a single overrun accumulates
-lateness. The QNX 30 Hz row is a ~19 s backlog, not a 34 ms per-frame result.
+Fixed-rate runs do not drop late frames, so overruns can accumulate into a
+backlog. The QNX 30 Hz row is a ~19 s backlog, not a 34 ms per-frame result.
 `work` excludes backlog; `late` includes it. ATE is not monotonic across rates
 because the estimator is stochastic and local mapping is asynchronous. Full
 details, RPE, fault injection, and memory: [`docs/results.md`](docs/results.md).

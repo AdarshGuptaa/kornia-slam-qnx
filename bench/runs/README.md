@@ -1,8 +1,10 @@
 # Raw benchmark runs
 
-These are the artifacts behind `bench/results.csv` and `docs/results.md`.
-They are intentionally small: 300–2912-frame trajectories, per-frame latency
-CSVs, and the stress meta/run logs.
+These are the retained artifacts behind the native-20, stress-pair, and
+drop-late rows of `bench/results.csv`. The fixed-rate full-sequence and
+300-frame baseline/telemetry rows were measured but their raw files are not
+retained here. Files are small: per-frame latency CSVs, TUM trajectories where
+kept, and stress meta/run logs.
 
 | Directory | What it is |
 |---|---|
@@ -18,12 +20,14 @@ Each stress directory contains:
 - `latency.csv` — frame, scheduled offset, decode, estimator, work, lateness,
   status
 - `traj.txt` — TUM trajectory
-- `meta.txt` — FIFO, priority, hog threads, frames, exit code
-- `run.txt` — the runner summary and SSH output
+- `meta.txt` — FIFO, priority, hog threads, frames, exit code; `pidin` output
+  for new runs
+- `run.txt` — the runner summary and SSH output when captured
 
-The full-sequence native files use the older `total_ms` header, which is the
-same value now called `work_ms`: time after the scheduled point, excluding
-schedule backlog. `lateness_ms` is the end-to-end schedule metric.
+The full-sequence native and 300-frame fault CSVs use the older `total_ms`
+header, which is the same value now called `work_ms`: time after the scheduled
+point, excluding schedule backlog. `lateness_ms` is the end-to-end schedule
+metric.
 
 Reproduce:
 

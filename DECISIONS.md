@@ -616,7 +616,8 @@ what changed, but why the current shape is the way it is.
 - **Context:** EuRoC cam0 timestamps are 50 ms apart. The first benchmark used
   `--rate 25` and `--rate 30` as if they were the dataset rate. They are
   1.25× and 1.5× stress replays. Fixed-rate pacing without dropping late
-  frames also accumulates lateness after one overrun.
+  frames can accumulate lateness after overruns, partially catch up, then
+  re-accumulate.
 - **Decision:** Make `--pace timestamps` the native mode and use 20 Hz as the
   headline. Keep 25/30 Hz as explicitly labelled stress runs. Do not drop late
   frames by default; `--drop-late` is available for a real-time variant. This
@@ -640,7 +641,7 @@ what changed, but why the current shape is the way it is.
 - **Decision:** Record `decode_ms`, `process_ms`, `work_ms`, and
   `lateness_ms`. `work_ms` is time after the scheduled point; `lateness_ms`
   includes schedule backlog. `missed` means output more than one period after
-  scheduled arrival. Keep `proc_misses` as the estimator-only metric.
+  scheduled arrival, or a decode/process failure. Keep `proc_misses` as the estimator-only metric.
 - **Alternatives:** Keep the old metric; measure only wall-clock wall time;
   use upstream's latency report.
 - **Why:** A deadline belongs to the whole frame, not one function. On the new
@@ -775,6 +776,7 @@ These were considered and deliberately not chosen.
 | `d4c271e` | Development decision log |
 | `14f6077` | Downgrade-vs-nightly toolchain decision |
 | `75d3a9d` | Native pacing, QNX stress, fault injection, IPC benchmarks |
+| `c90c763` | Review fixes: retained artifacts, work/lateness split, RPE |
 
 ## Open decisions and next steps
 

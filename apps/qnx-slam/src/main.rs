@@ -410,7 +410,15 @@ fn main() -> Result<()> {
                 if has_schedule {
                     missed += 1;
                 }
-                lateness_times.push(lateness_before_ms);
+                let lateness_ms = if has_schedule {
+                    Instant::now()
+                        .saturating_duration_since(scheduled)
+                        .as_secs_f64()
+                        * 1000.0
+                } else {
+                    0.0
+                };
+                lateness_times.push(lateness_ms);
                 eprintln!("frame {}: decode {}: {err}", start + idx, frame.path.display());
                 writeln!(
                     latency,
@@ -418,7 +426,7 @@ fn main() -> Result<()> {
                     start + idx,
                     frame.timestamp_ns,
                     scheduled_ms,
-                    lateness_before_ms
+                    lateness_ms
                 )?;
                 continue;
             }
@@ -579,7 +587,7 @@ fn main() -> Result<()> {
     work_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
     process_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
     lateness_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = work_times.len();
+    let attempted = frames.len() - dropped;
     let p50_work = percentile(&work_times, 0.50);
     let p95_work = percentile(&work_times, 0.95);
     let p99_work = percentile(&work_times, 0.99);
@@ -595,7 +603,7 @@ fn main() -> Result<()> {
         .map(|kb| format!("{kb}"))
         .unwrap_or_else(|| "n/a".to_string());
     let summary = format!(
-        "frames={n} errors={errors} decode_errors={decode_errors} dropped={dropped} \
+        "frames={attempted} errors={errors} decode_errors={decode_errors} dropped={dropped} \
          pace={:?} sensor_hz={sensor_hz:.1} period_ms={period_ms:.1} \
          missed={missed} proc_misses={proc_misses} \
          p50_work={p50_work:.1}ms p95_work={p95_work:.1}ms p99_work={p99_work:.1}ms \
@@ -607,7 +615,7 @@ fn main() -> Result<()> {
 
     if let Some(t) = tel.as_mut() {
         t.send(&telemetry::Event::Summary {
-            frames: n,
+            frames: attempted,
             errors,
             decode_errors,
             missed,

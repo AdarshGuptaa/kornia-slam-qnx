@@ -33,12 +33,12 @@ to host CPUs 4–11, `SCHED_FIFO` priority 10, `mlockall`, root.
 
 - `work_ms`: decode + track + write, after the scheduled point.
 - `lateness_ms`: output minus scheduled arrival; includes backlog.
-- `missed`: lateness more than one source period.
+- `missed`: lateness more than one source period, or a failed frame.
 - `proc_misses`: estimator time alone more than one period.
 - `p50/p95/p99/max work` and `late`; `p50/p99 proc`.
 - ATE SE(3) RMSE, Sim(3), tracked %, RPE 1 s / 10 s.
 - Fault counts: dropped, blank, delayed.
-- `sched_fifo`, `priority`, `mlockall` flags.
+- `sched_fifo`, `priority`, `mlockall` flags (`priority` 0 = no FIFO).
 - `qnx-msg`: same-process 64-byte round-trip p50/p95/p99.
 - Linux RSS; QNX `pidin` code/data/stack.
 
@@ -68,3 +68,6 @@ QNX speed claim. The defensible claims are:
 - accuracy parity across platforms;
 - bounded lateness and fewer deadline misses under load;
 - every timing number labelled with its platform and virtualization.
+
+QNX uses `SCHED_FIFO` in QEMU; Linux uses CFS bare metal. The comparison
+includes scheduler policy and virtualization, not only the OS.

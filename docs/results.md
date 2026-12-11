@@ -23,7 +23,8 @@ EuRoC cam0 is a **20 Hz** stream: the `data.csv` timestamps are 50 ms apart
   It excludes schedule backlog.
 - **`lateness_ms`** is output time minus scheduled arrival. It includes
   backlog.
-- **`missed`** counts processed frames whose lateness exceeds one period.
+- **`missed`** counts frames whose lateness exceeds one period, plus frames
+  that fail to decode or process. Failures enter lateness, not work, stats.
 - **`proc_misses`** counts frames whose estimator time alone exceeds the
   period.
 - Accuracy is ATE after SE(3) alignment, Sim(3), tracked percentage, and RPE.
@@ -48,9 +49,10 @@ of frames. The estimator alone (`proc_misses` = 1) misses one.
 
 ## Fixed-rate stress, full sequence
 
-No late-frame dropping. Once a frame falls behind, the fixed schedule keeps
-accumulating lateness, so the `late` tail can be seconds even when per-frame
-work is tens of milliseconds. `proc_misses` isolates estimator cost.
+No late-frame dropping. When work overruns the fixed schedule, lateness can
+catch up for a while and then re-accumulate, so the `late` tail can be seconds
+even when per-frame work is tens of milliseconds. `proc_misses` isolates
+estimator cost.
 
 | Platform | Rate | Missed | Proc misses | p50 work | p99 work | p50 late | p99 late | max late | ATE SE(3) | Tracked |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

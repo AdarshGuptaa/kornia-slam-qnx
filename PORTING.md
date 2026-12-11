@@ -205,7 +205,7 @@ scripts/test-telemetry.sh       # cargo + python + 10-frame pipe
 ### Full-sequence benchmark (superseded)
 
 The first full table used fixed 25/30 Hz and the old process-only `Late`
-metric. It is superseded by the native 20 Hz / end-to-end section above; the
+metric. It is superseded by the native 20 Hz / end-to-end section below; the
 old table was removed to avoid conflicting claims. Current numbers:
 `docs/results.md` and `bench/results.csv`.
 
@@ -234,7 +234,8 @@ EuRoC cam0 is 20 Hz (all `V1_01_easy` deltas round to 50 ms). The earlier
 - Added end-to-end metrics: `decode_ms`, `process_ms`, `work_ms` (originally
   `total_ms`), `lateness_ms`, `missed`, `proc_misses`.
 - `missed` means the pose output is more than one period after the scheduled
-  arrival; `proc_misses` is estimator time alone over the period.
+  arrival, or the frame failed to decode/process; `proc_misses` is estimator
+  time alone over the period.
 - Default rate is now 20 Hz. Fixed 25/30 Hz remains available as stress.
 
 ### QNX real-time additions

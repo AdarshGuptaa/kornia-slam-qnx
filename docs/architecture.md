@@ -12,9 +12,9 @@
 5. The camera pose is written as a TUM row:
    `timestamp_ns tx ty tz qx qy qz qw`.
 6. Per-frame timing is written to `latency.csv`: scheduled offset, decode,
-   estimator, total, and lateness.
+   estimator, work, and lateness.
 7. The summary reports native/stress pacing, missed deadlines, estimator-only
-   misses, total/process percentiles, and RSS where available.
+   misses, work/lateness/process percentiles, and RSS where available.
 
 EuRoC cam0 is 20 Hz. `--pace timestamps` sleeps until each source timestamp;
 `--pace fixed --rate 25/30` is a stress replay. Fault injection can drop,
