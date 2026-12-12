@@ -1,0 +1,134 @@
+[
+  {
+    "run": "01-serial",
+    "timing": {
+      "missed": 2912.0,
+      "proc_misses": 2756.0,
+      "p50_work": 234.2,
+      "p95_work": 420.8,
+      "p99_work": 592.5,
+      "p50_proc": 129.0,
+      "p99_proc": 357.4,
+      "max_late": 576661.3
+    },
+    "accuracy": {
+      "pose": "body",
+      "n_est": 2749,
+      "n_assoc": 2730,
+      "total_frames": 2912,
+      "tracked_pct": 93.75,
+      "ate_se3_rmse": 1.4983,
+      "ate_se3_mean": 1.3324,
+      "jumps": 1,
+      "ate_sim3_rmse": 1.4268,
+      "ate_sim3_mean": 1.203,
+      "sim3_scale": 1.61892,
+      "rpe1": {
+        "n": 2690,
+        "trans_rmse": 0.4229,
+        "yaw_rmse_deg": 7.297
+      },
+      "rpe10": {
+        "n": 2477,
+        "trans_rmse": 2.4969,
+        "yaw_rmse_deg": 35.054
+      }
+    },
+    "trajectory_sha256": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+    "artifacts_sha256": {
+      "stdout.txt": "05cb2790d813c861d4e9f101d37f790f12efafa087dc312bdb00a162401b60e1",
+      "stderr.txt": "e47503b26fa6ce8e12900a2ce934365c75a1d2a0266c578f317cc69046faf541",
+      "latency.csv": "554643a01cc6841d2b34e7db315dd5715c3b55ccb289d03f3f793bf7573a5498",
+      "trajectory.txt": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+      "accuracy.json": "6b31470352283184389f24bebbf76d35f57e8a698b5f25a57fa61d179c2dde26"
+    }
+  },
+  {
+    "run": "02-serial",
+    "timing": {
+      "missed": 2912.0,
+      "proc_misses": 2708.0,
+      "p50_work": 293.4,
+      "p95_work": 477.3,
+      "p99_work": 619.7,
+      "p50_proc": 171.6,
+      "p99_proc": 396.2,
+      "max_late": 738931.7
+    },
+    "accuracy": {
+      "pose": "body",
+      "n_est": 2691,
+      "n_assoc": 2672,
+      "total_frames": 2912,
+      "tracked_pct": 91.76,
+      "ate_se3_rmse": 1.5345,
+      "ate_se3_mean": 1.3429,
+      "jumps": 1,
+      "ate_sim3_rmse": 1.523,
+      "ate_sim3_mean": 1.3105,
+      "sim3_scale": 1.22601,
+      "rpe1": {
+        "n": 2612,
+        "trans_rmse": 0.4373,
+        "yaw_rmse_deg": 6.503
+      },
+      "rpe10": {
+        "n": 2431,
+        "trans_rmse": 2.4901,
+        "yaw_rmse_deg": 41.545
+      }
+    },
+    "trajectory_sha256": "2b2436ac74e72a96fc864830d521457de7435ab6dd60358e0126445022b4badb",
+    "artifacts_sha256": {
+      "stdout.txt": "521b1a9b7cefbd1b2d9c8f4830b5c3f9115cff43d75085c2276166692b51fac7",
+      "stderr.txt": "e47503b26fa6ce8e12900a2ce934365c75a1d2a0266c578f317cc69046faf541",
+      "latency.csv": "e72bf5c62157b87bded5ac97615ffa006d273fef6e00c889ce7551d2a7ff8391",
+      "trajectory.txt": "2b2436ac74e72a96fc864830d521457de7435ab6dd60358e0126445022b4badb",
+      "accuracy.json": "f870c3c3e039bb8498791f6b77c27a5426d250e46319d91495dd6d63ee18feee"
+    }
+  },
+  {
+    "run": "03-serial",
+    "timing": {
+      "missed": 2912.0,
+      "proc_misses": 2702.0,
+      "p50_work": 139.0,
+      "p95_work": 249.1,
+      "p99_work": 349.4,
+      "p50_proc": 85.0,
+      "p99_proc": 227.8,
+      "max_late": 300115.6
+    },
+    "accuracy": {
+      "pose": "body",
+      "n_est": 2802,
+      "n_assoc": 2783,
+      "total_frames": 2912,
+      "tracked_pct": 95.57,
+      "ate_se3_rmse": 1.3075,
+      "ate_se3_mean": 1.1895,
+      "jumps": 0,
+      "ate_sim3_rmse": 0.8205,
+      "ate_sim3_mean": 0.6921,
+      "sim3_scale": 2.59515,
+      "rpe1": {
+        "n": 2763,
+        "trans_rmse": 0.4165,
+        "yaw_rmse_deg": 1.29
+      },
+      "rpe10": {
+        "n": 2583,
+        "trans_rmse": 2.3941,
+        "yaw_rmse_deg": 3.547
+      }
+    },
+    "trajectory_sha256": "b1addcb4e0041c13ec510a921e20a806838267408037f5d9937b74dc3d84f5c1",
+    "artifacts_sha256": {
+      "stdout.txt": "37d522956038856d637ad4910a982bc7e1d5599b9b8b52b9f14a6ac99ecc6c15",
+      "stderr.txt": "e47503b26fa6ce8e12900a2ce934365c75a1d2a0266c578f317cc69046faf541",
+      "latency.csv": "d229a9a2eaadd8e745a4f7bb4539be2ea36e19c277046f442034a72b29b6203d",
+      "trajectory.txt": "b1addcb4e0041c13ec510a921e20a806838267408037f5d9937b74dc3d84f5c1",
+      "accuracy.json": "d5e5206dc12b2bc5f21a13e6bf5f924e615aa69e1d82e922a87abb40564fcf65"
+    }
+  }
+]

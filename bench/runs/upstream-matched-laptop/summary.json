@@ -1,0 +1,38 @@
+[
+  {
+    "run": "01-serial",
+    "frames": 2912,
+    "poses": 2749,
+    "misses": 2912,
+    "p95_work_ms": 420.783,
+    "p99_work_ms": 592.456,
+    "max_lateness_ms": 576661.318,
+    "input_underruns": null,
+    "trajectory_sha256": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+    "latency_sha256": "554643a01cc6841d2b34e7db315dd5715c3b55ccb289d03f3f793bf7573a5498"
+  },
+  {
+    "run": "02-serial",
+    "frames": 2912,
+    "poses": 2691,
+    "misses": 2912,
+    "p95_work_ms": 477.268,
+    "p99_work_ms": 619.747,
+    "max_lateness_ms": 738931.69,
+    "input_underruns": null,
+    "trajectory_sha256": "2b2436ac74e72a96fc864830d521457de7435ab6dd60358e0126445022b4badb",
+    "latency_sha256": "e72bf5c62157b87bded5ac97615ffa006d273fef6e00c889ce7551d2a7ff8391"
+  },
+  {
+    "run": "03-serial",
+    "frames": 2912,
+    "poses": 2802,
+    "misses": 2912,
+    "p95_work_ms": 249.063,
+    "p99_work_ms": 349.444,
+    "max_lateness_ms": 300115.615,
+    "input_underruns": null,
+    "trajectory_sha256": "b1addcb4e0041c13ec510a921e20a806838267408037f5d9937b74dc3d84f5c1",
+    "latency_sha256": "d229a9a2eaadd8e745a4f7bb4539be2ea36e19c277046f442034a72b29b6203d"
+  }
+]

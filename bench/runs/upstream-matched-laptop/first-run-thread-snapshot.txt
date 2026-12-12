@@ -1,0 +1,7 @@
+     pid tid name                         prio STATE          Blocked                     
+  712725   1 ata/kornia-pipeline/qnx-slam  10f RUNNING                                    
+  712725   2 ata/kornia-pipeline/qnx-slam  10f CONDVAR        (0x1eea4440c0)              
+  712725   3 ata/kornia-pipeline/qnx-slam  10f CONDVAR        (0x27c665a270)              
+  712725   4 ata/kornia-pipeline/qnx-slam  10f CONDVAR        (0x27c665b3e0)              
+  712725   5 ata/kornia-pipeline/qnx-slam  10f CONDVAR        (0x27c665c4f0)              
+  712725   6 ata/kornia-pipeline/qnx-slam  10f CONDVAR        (0x27c67868b0)              

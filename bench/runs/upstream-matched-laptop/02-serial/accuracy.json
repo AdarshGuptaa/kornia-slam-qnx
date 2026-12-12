@@ -1,0 +1,23 @@
+{
+  "pose": "body",
+  "n_est": 2691,
+  "n_assoc": 2672,
+  "total_frames": 2912,
+  "tracked_pct": 91.76,
+  "ate_se3_rmse": 1.5345,
+  "ate_se3_mean": 1.3429,
+  "jumps": 1,
+  "ate_sim3_rmse": 1.523,
+  "ate_sim3_mean": 1.3105,
+  "sim3_scale": 1.22601,
+  "rpe1": {
+    "n": 2612,
+    "trans_rmse": 0.4373,
+    "yaw_rmse_deg": 6.503
+  },
+  "rpe10": {
+    "n": 2431,
+    "trans_rmse": 2.4901,
+    "yaw_rmse_deg": 41.545
+  }
+}
