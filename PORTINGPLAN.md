@@ -201,7 +201,8 @@ platform. The current demo is V1_01_easy, monocular cam0; MH_01 is next.
 - `missed` (lateness > period) and `proc_misses` (estimator > period), native
   20 Hz and stress 25/30 Hz.
 - CPU time per image (user + system), where available.
-- Three measured runs after one warm-up; report median.
+- Native 20 Hz: three runs, report the warm/cold spread. Fixed-rate full rows:
+  one run per cell, labelled as single runs.
 
 ### 8.4 Protocol
 
@@ -230,6 +231,9 @@ claim. State this in the README:
 - deadline behaviour is the QNX-specific result;
 - QEMU timing is virtualized and labelled as such;
 - QNX uses an IDE disk, Linux virtio; that residual is disclosed.
+- QNX native is cache-sensitive: warm runs miss 12–17, a cold-cache run
+  missed 128 because decode p99 rose from 8.1 to 20.8 ms. Report the range,
+  not the best run.
 
 The stricter same-QEMU comparison is now implemented. QNX on a Raspberry Pi 5
 remains optional.

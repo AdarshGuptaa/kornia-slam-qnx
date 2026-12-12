@@ -245,7 +245,7 @@ EuRoC cam0 is 20 Hz (all `V1_01_easy` deltas round to 50 ms). The earlier
   so the summary prints `n/a`.
 - Fault injection: `--drop-every`, `--blank-every`, `--delay-every`,
   `--delay-ms`.
-- `apps/qnx-hog`: multi-thread busy loop at the default priority.
+- `apps/qnx-hog`: multi-thread busy loop at `SCHED_RR` 10.
 - `scripts/qnx-stress.sh`: deploy both binaries, run the hog, run SLAM with or
   without `SCHED_FIFO`, then `slay` the hog.
 - `apps/qnx-msg`: 64-byte `MsgSend` / `MsgReceive` / `MsgReply` round-trip
@@ -258,7 +258,10 @@ Native 20 Hz, full 2912 frames:
 | Platform | Missed | p50 work | p99 work | p99 late | ATE SE(3) |
 |---|---:|---:|---:|---:|---:|
 | Linux | 2 | 25.0 ms | 37.2 ms | 37.4 ms | 1.282 m |
-| QNX | 12 | 30.5 ms | 46.5 ms | 47.4 ms | 1.498 m |
+| QNX, warm / cold | 12–17 / 128 | 30.5–31.6 ms | 46.5–57.1 ms | 47.4–83.2 ms | 1.498–1.525 m |
+
+QNX native was repeated three times: two warm runs missed 12 and 17 frames; a
+cold-cache first run missed 128. The fixed-rate rows below are single runs.
 
 QNX stress, 300 native frames:
 

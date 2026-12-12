@@ -89,8 +89,9 @@ In the identical VM, Linux keeps 25 Hz and 30 Hz mostly on schedule: 0 and 29
 missed frames. The Linux QEMU rows used `SCHED_FIFO` 10; the CFS native row is
 in the native table. QNX’s 25/30 Hz rows use the same estimator and workload,
 but an earlier runner revision whose timing-metric changes do not affect
-successful-frame work, and they are single runs. The gap is primarily the
-guest OS/scheduler; IDE vs virtio disk and the guest kernel remain as disclosed
+successful-frame work. All full-sequence fixed-rate rows are single runs; the
+native 20 Hz QNX case has three repeats. The gap is primarily the guest
+OS/scheduler; IDE vs virtio disk and the guest kernel remain as disclosed
 differences.
 
 ## Why QNX trails Linux in this VM
