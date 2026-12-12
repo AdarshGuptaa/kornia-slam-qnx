@@ -2,7 +2,7 @@
 """Record matched sequential/prefetch/output runs on the host or a localhost QNX VM."""
 import argparse
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import hashlib
 import io
 import json
@@ -26,6 +26,29 @@ def percentile(values, p):
     return values[math.floor((len(values)-1)*p + .5)]
 
 
+def power_samples(path):
+    samples = []
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    for idx, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            samples.append(json.loads(line))
+        except json.JSONDecodeError:
+            if idx != len(lines)-1:
+                raise
+    return samples
+
+
+def require_online(path):
+    samples = power_samples(path)
+    if not samples or samples[-1]["power"] != "Online":
+        raise RuntimeError("AC power is required; connect the charger before starting a timed run")
+    age = datetime.now(timezone.utc)-datetime.fromisoformat(samples[-1]["utc"])
+    if abs(age.total_seconds()) > 20:
+        raise RuntimeError("Power-monitor sample is stale; benchmark refused")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
@@ -42,6 +65,7 @@ def main():
     p.add_argument("--mlockall", action="store_true", help="request the upstream memory-lock setting")
     p.add_argument("--first-after-guest-reboot", action="store_true",
                    help="label first run as post-reboot; caller must actually reboot first")
+    p.add_argument("--power-log", type=Path, help="live JSONL from watch-benchmark-power.ps1; enforces sampled AC power")
     a = p.parse_args()
     modes = a.modes.split(",")
     if not modes or any(m not in MODES for m in modes) or a.repeat < 1 or a.frames < 1 or a.timeout < 1:
@@ -53,6 +77,8 @@ def main():
     a.output = a.output.resolve()
     if a.output.exists():
         p.error("output exists; preserve previous evidence and choose a fresh directory")
+    if a.power_log:
+        require_online(a.power_log)
     camera_csv = a.data / "mav0/cam0/data.csv"
     stamps = [line.split(",")[0].strip() for line in camera_csv.read_text().splitlines()
               if line.strip() and not line.startswith("#")][:a.frames]
@@ -119,9 +145,13 @@ def main():
                 if a.mlockall:
                     command += ["--mlockall"]
                 (directory / "command.json").write_text(json.dumps(command, indent=2)+"\n")
+                if a.power_log:
+                    require_online(a.power_log)
                 print(f"Running {name}: {os_name}", flush=True)
+                started_utc = datetime.now(timezone.utc)
                 run = subprocess.run([*ssh, shlex.join(command)] if ssh else command,
                                      capture_output=True, text=True, timeout=a.timeout)
+                finished_utc = datetime.now(timezone.utc)
                 (directory / "stdout.txt").write_text(run.stdout)
                 (directory / "stderr.txt").write_text(run.stderr)
                 print(run.stdout, end="", flush=True)
@@ -130,6 +160,17 @@ def main():
                         subprocess.run([*scp, f"root@127.0.0.1:{source}", str(dest)], check=True)
                 if run.returncode:
                     raise RuntimeError(f"{name} failed; inspect retained stdout/stderr")
+                if a.power_log:
+                    samples = [s for s in power_samples(a.power_log)
+                               if started_utc-timedelta(seconds=10) <= datetime.fromisoformat(s["utc"]) <= finished_utc]
+                    times = [datetime.fromisoformat(s["utc"]) for s in samples]
+                    valid = bool(samples) and all(s["power"] == "Online" for s in samples)
+                    valid = valid and (finished_utc-times[-1]).total_seconds() <= 20
+                    valid = valid and all((b-a).total_seconds() <= 20 for a,b in zip(times,times[1:]))
+                    (directory/"power.json").write_text(json.dumps({"started_utc":started_utc.isoformat(),
+                        "finished_utc":finished_utc.isoformat(), "sampled_ac_valid":valid, "samples":samples},indent=2)+"\n")
+                    if not valid:
+                        raise RuntimeError("AC monitoring was interrupted or battery operation observed; results retained but not accepted")
                 if a.mlockall and "mlockall: current and future pages locked" not in run.stderr:
                     raise RuntimeError("Requested memory locking was not acknowledged; benchmark invalid")
                 if ssh and "sched: SCHED_FIFO priority 10" not in run.stderr:
