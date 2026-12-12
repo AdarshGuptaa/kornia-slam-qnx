@@ -1,21 +1,28 @@
-# Buffered SLAM validation handoff
+# Prefetch validation handoff
 
-Branch: `feature/buffered-slam-pipeline`, based on upstream `489168a`.
+Branch: `prefetch-only`, extracted from the `feature/buffered-slam-pipeline`
+prototype. It adds opt-in ordered image prefetch (`--prefetch 4`) and leaves
+sequential preparation as the default. Async evidence/telemetry output is not
+part of this branch.
 
-The change adds opt-in ordered image prefetch (`--prefetch 4`) and asynchronous evidence/telemetry (`--async-output`). Defaults remain serial. Estimator state remains sequential; visualization can drop bounded batches, while essential evidence must drain successfully. See [pipeline design](buffered-pipeline.md) for timing boundaries, startup cost and limits. This is offline read-ahead; future live-camera frames cannot be prepared ahead of capture.
+See [prefetch design](buffered-pipeline.md) for timing boundaries, startup cost
+and limits. This is offline read-ahead; future live-camera frames cannot be
+prepared ahead of capture.
 
 ## Build and verify
 
-Use the repository's pinned Rust nightly and QNX SDP 8 environment. Use a separate target directory for this checkout: sharing one with the unchanged upstream snapshot previously supplied a stale binary despite a successful cached Cargo build.
+Use the repository's pinned Rust nightly and QNX SDP 8 environment. Use a
+separate target directory for this checkout.
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
-export CARGO_TARGET_DIR="$HOME/qnx-work/target-buffered-validation"
+export CARGO_TARGET_DIR="$HOME/qnx-work/target-prefetch-validation"
 cargo test --locked --release -p qnx-slam -j2
 cargo build --locked --release -p qnx-slam --target x86_64-pc-qnx -Zbuild-std=std,panic_abort -j2
 ```
 
-The comparison harness deploys to an existing localhost QNX guest and verifies the executable help exposes every requested pipeline option before timing. Adjust paths and SSH port for your setup. Supply the full EuRoC V1_01_easy camera input both locally and in the guest; local metadata-only input is supported if images are already deployed.
+The comparison harness deploys to an existing localhost QNX guest and verifies
+that the executable exposes the requested options before timing.
 
 ```bash
 python3 scripts/compare-pipeline.py \
@@ -24,19 +31,45 @@ python3 scripts/compare-pipeline.py \
   --ssh-key /path/to/guest_key --port 2222 \
   --remote-data /data/euroc/V1_01_easy \
   --source-commit "$(git rev-parse HEAD)" \
-  --output bench/runs/teammate-buffered-new \
-  --frames 2912 --repeat 3 --modes serial,prefetch,output,buffered \
-  --mlockall --telemetry --timeout 1800
+  --output bench/runs/prefetch-validation \
+  --frames 2912 --repeat 2 --modes serial,prefetch \
+  --mlockall --timeout 1800
 ```
 
-Keep AC power, VM allocation, FIFO policy, telemetry settings and input fixed. Alternate rounds reverse mode order. Run no builds or accuracy evaluation concurrently. Evaluate every trajectory with `bench/evaluate.py`; retain coverage and error as well as timing. Test telemetry against a slow reader separately before making backpressure claims. Windows hosts may optionally enforce sampled AC power using the monitor and `--power-log` described in the pipeline guide.
+Keep AC power, VM allocation, FIFO policy and input fixed. Alternate rounds
+reverse mode order. Run no builds or accuracy evaluation concurrently.
+Evaluate every trajectory with `bench/evaluate.py`; retain coverage and error
+as well as timing.
 
 ## Current evidence and limits
 
-Earlier short Linux/QNX comparison results are summarized in [pipeline-results.md](../bench/runs/pipeline-results.md); generated raw artifacts are preserved locally and excluded from this PR. Eleven Rust unit tests passed during implementation. Those short runs did not establish near-zero misses.
+The 300-frame QNX crosscheck on 4 vCPU / 2 GB found:
 
-The new full AC/QEMU 7.2.22 **unchanged upstream** runs completed with 2,836 and 2,816 misses out of 2,912 frames (median work 81.1 and 88.3 ms). Each acknowledged memory locking and FIFO 10. Power samples remained online. See [local-benchmark-summary.md](local-benchmark-summary.md) for accuracy and environment details; raw CSVs and trajectories remain local. KVM still runs inside WSL2/Windows, so this is not an exact reproduction of a direct Linux host. AC and emulator changed together; their effects cannot be separated.
+| Mode | Missed / 300 | Underruns |
+| --- | ---: | ---: |
+| serial | 19–192 | 0 |
+| prefetch | 0–6 | 0–6 |
 
-An initial feature comparison used a stale upstream binary and was rejected. A subsequent attempt verified the rebuilt feature binary but was interrupted when testing was handed over. Neither establishes full-sequence feature performance. Raw artifacts, telemetry indexes and recordings remain local in ignored directories.
+That looked promising, so the full 2,912-frame sequence was run twice on the
+same 4-vCPU / 2-GB QNX guest with `mlockall`:
 
-Please check all modes finish without errors or dropped input, essential CSV rows match input timestamp order, poses retain useful accuracy/coverage, and prefetch startup/input-underrun and telemetry-drop/shutdown counters are reported. Near-zero misses remains a goal, not an achieved result.
+| Round | Mode | Missed / 2912 | p50 work | p99 work | p50 process |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | prefetch | 90 | 28.6 ms | 53.0 ms | 28.6 ms |
+| 1 | serial | 504 | 32.2 ms | 96.1 ms | 24.0 ms |
+| 2 | serial | 57 | 31.0 ms | 52.6 ms | 24.5 ms |
+| 2 | prefetch | 77 | 28.1 ms | 52.8 ms | 28.1 ms |
+
+Prefetch lowers the main-thread work median by about 3 ms, but it raises the
+estimator median by about 4 ms: the preparation worker inherits FIFO 10 and
+competes with the sequential estimator on four vCPUs. The full-sequence miss
+count does not improve consistently.
+
+This branch is therefore **not merged as a performance win**. It needs a
+lower-priority preparation worker or spare CPU capacity, followed by another
+full-sequence comparison. Near-zero misses remains a goal, not an achieved
+result.
+
+Prefetch workers inherit scheduling; distinct worker priority and CPU affinity
+have not been designed or validated. Inline evidence and telemetry still run on
+the main thread.

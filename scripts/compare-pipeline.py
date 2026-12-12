@@ -15,8 +15,7 @@ import re
 import shlex
 import subprocess
 
-MODES = {"serial": [], "prefetch": ["--prefetch", "4"],
-         "output": ["--async-output"], "buffered": ["--prefetch", "4", "--async-output"]}
+MODES = {"serial": [], "prefetch": ["--prefetch", "4"]}
 
 
 def digest(path):
@@ -81,7 +80,7 @@ def main():
     p.add_argument("--frames", type=int, default=300)
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--timeout", type=int, default=900, help="maximum seconds per run")
-    p.add_argument("--modes", default="serial,prefetch,output,buffered")
+    p.add_argument("--modes", default="serial,prefetch")
     p.add_argument("--ssh-key", type=Path, help="enables QNX deployment on localhost only")
     p.add_argument("--port", type=int, default=2222)
     p.add_argument("--remote-data", default="/data/kornia-demo")

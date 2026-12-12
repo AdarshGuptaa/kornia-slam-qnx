@@ -20,11 +20,12 @@ QNX Global Hackathon 2026
 
 ## Demo
 
-An opt-in bounded preparation/output pipeline is available on this branch.
-See [buffered replay architecture and comparison instructions](docs/buffered-pipeline.md).
-Use `--prefetch 4 --async-output`; sequential preparation and inline output
-remain the default comparison mode. This is recorded-image read-ahead, not a
-live-camera latency guarantee.
+An opt-in bounded image-prefetch pipeline is available on this branch.
+See [prefetch architecture and comparison instructions](docs/buffered-pipeline.md).
+Use `--prefetch 4`; sequential preparation remains the default comparison mode.
+This is recorded-image read-ahead, not a live-camera latency guarantee.
+Asynchronous evidence/telemetry output is not merged; the prototype's combined
+mode was unstable.
 
 ![Rerun telemetry from the QNX run](docs/img/rerun-demo.jpg)
 

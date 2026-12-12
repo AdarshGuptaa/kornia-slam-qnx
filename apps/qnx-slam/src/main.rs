@@ -119,14 +119,6 @@ struct Args {
     /// prepared-image queue capacity; 0 preserves sequential preparation
     #[argh(option, default = "0")]
     prefetch: usize,
-
-    /// write evidence and telemetry outside the processing thread
-    #[argh(switch)]
-    async_output: bool,
-
-    /// bounded telemetry queue capacity in frame batches
-    #[argh(option, default = "8")]
-    telemetry_capacity: usize,
 }
 
 #[derive(Debug, Deserialize)]
@@ -335,10 +327,6 @@ fn main() -> Result<()> {
         "--delay-ms must be finite and non-negative"
     );
     anyhow::ensure!(args.prefetch <= 64, "--prefetch must be 0..64");
-    anyhow::ensure!(
-        (1..=64).contains(&args.telemetry_capacity),
-        "--telemetry-capacity must be 1..64"
-    );
     anyhow::ensure!(args.keypoints > 0, "--keypoints must be positive");
 
     if args.mlockall {
@@ -434,14 +422,13 @@ fn main() -> Result<()> {
     };
     let startup_ms = prepared.as_ref().map_or(0.0, |p| p.startup_ms);
     eprintln!(
-        "pipeline: prefetch={} startup_preparation_ms={startup_ms:.3} async_output={} telemetry_capacity={}",
-        args.prefetch, args.async_output, args.telemetry_capacity
+        "pipeline: prefetch={} startup_preparation_ms={startup_ms:.3}",
+        args.prefetch
     );
 
     let mut tel = if args.telemetry {
-        let mut telemetry_out =
-            telemetry::Delivery::new(args.async_output, args.telemetry_capacity)?;
-        telemetry_out.send(telemetry::Event::Rig {
+        let mut telemetry_out = telemetry::Telemetry::new(std::io::stdout());
+        telemetry_out.send(&telemetry::Event::Rig {
             fx: rig.0,
             fy: rig.1,
             cx: rig.2,
@@ -454,11 +441,8 @@ fn main() -> Result<()> {
         None
     };
 
-    let mut evidence = output::Output::new(
-        output::Files::open(&args.trajectory_out, &args.latency_out)?,
-        args.async_output,
-        frames.len(),
-    )?;
+    let mut evidence =
+        output::Files::open(&args.trajectory_out, &args.latency_out)?;
 
     let run_start = Instant::now();
     let mut work_times = Vec::with_capacity(frames.len());
@@ -613,9 +597,8 @@ fn main() -> Result<()> {
 
                 let world = telemetry::camera_to_world(&result.pose_world_to_cam);
                 if let Some(t) = tel.as_mut() {
-                    let mut events = Vec::with_capacity(3);
                     if finite(&world) {
-                        events.push(telemetry::Event::Frame {
+                        t.send(&telemetry::Event::Frame {
                             i: start + idx,
                             ts: frame.timestamp_ns,
                             p: [
@@ -633,9 +616,9 @@ fn main() -> Result<()> {
                     }
                     if args.telemetry_keypoints {
                         let keypoints = system.frontend_observation().keypoints_xy.clone();
-                        events.push(telemetry::Event::Keypoints {
+                        t.send(&telemetry::Event::Keypoints {
                             i: start + idx,
-                            xy: keypoints,
+                            xy: &keypoints,
                         });
                     }
                     if args.telemetry_map && result.status == TrackingStatus::KeyframeAccepted {
@@ -649,12 +632,11 @@ fn main() -> Result<()> {
                                 ]
                             }));
                         });
-                        events.push(telemetry::Event::Map {
+                        t.send(&telemetry::Event::Map {
                             i: start + idx,
                             pts,
                         });
                     }
-                    t.send_batch(events);
                 }
 
                 record.process_ms = process_ms;
@@ -724,7 +706,7 @@ fn main() -> Result<()> {
     );
 
     if let Some(t) = tel.as_mut() {
-        t.send(telemetry::Event::Summary {
+        t.send(&telemetry::Event::Summary {
             frames: attempted,
             errors,
             decode_errors,
@@ -744,9 +726,6 @@ fn main() -> Result<()> {
         eprintln!("{summary}");
     } else {
         println!("{summary}");
-    }
-    if let Some(t) = tel {
-        t.finish();
     }
     anyhow::ensure!(
         errors == 0,

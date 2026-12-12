@@ -1,10 +1,8 @@
-//! Essential evidence is never silently dropped. Async capacity covers one
-//! record per input frame, so even a stalled disk cannot fill it during replay.
+//! Inline evidence writer. Trajectory and latency rows are flushed before the
+//! run is considered complete.
 use anyhow::{Context, Result};
 use std::fs::File;
 use std::io::{BufWriter, Write};
-use std::sync::mpsc::{self, SyncSender, TrySendError};
-use std::thread::{self, JoinHandle};
 
 pub struct Record {
     pub frame: usize,
@@ -36,7 +34,7 @@ impl Files {
         )?;
         Ok(Self { traj, latency })
     }
-    fn write(&mut self, r: Record) -> Result<()> {
+    pub fn write(&mut self, r: Record) -> Result<()> {
         if let Some([x, y, z, qx, qy, qz, qw]) = r.pose {
             writeln!(
                 self.traj,
@@ -61,99 +59,25 @@ impl Files {
         )?;
         Ok(())
     }
-    fn finish(mut self) -> Result<()> {
+    pub fn finish(mut self) -> Result<()> {
         self.traj.flush().context("flush trajectory")?;
         self.latency.flush().context("flush timing CSV")
-    }
-}
-
-pub enum Output {
-    Inline(Files),
-    Async {
-        tx: SyncSender<Record>,
-        worker: JoinHandle<Result<()>>,
-    },
-}
-
-impl Output {
-    pub fn new(files: Files, asynchronous: bool, frames: usize) -> Result<Self> {
-        if !asynchronous {
-            return Ok(Self::Inline(files));
-        }
-        let (tx, rx) = mpsc::sync_channel(frames.max(1));
-        let worker = thread::Builder::new()
-            .name("evidence-write".into())
-            .spawn(move || {
-                let mut files = files;
-                for record in rx {
-                    files.write(record)?;
-                }
-                files.finish()
-            })?;
-        Ok(Self::Async { tx, worker })
-    }
-    pub fn write(&mut self, record: Record) -> Result<()> {
-        match self {
-            Self::Inline(files) => files.write(record),
-            Self::Async { tx, .. } => tx.try_send(record).map_err(|err| match err {
-                TrySendError::Full(_) => {
-                    anyhow::anyhow!("evidence capacity exhausted; benchmark incomplete")
-                }
-                TrySendError::Disconnected(_) => {
-                    anyhow::anyhow!("evidence writer failed; benchmark incomplete")
-                }
-            }),
-        }
-    }
-    pub fn finish(self) -> Result<()> {
-        match self {
-            Self::Inline(files) => files.finish(),
-            Self::Async { tx, worker } => {
-                drop(tx);
-                worker
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("evidence writer panicked"))?
-            }
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(target_os = "linux")]
+
     #[test]
-    fn evidence_flush_failure_invalidates_the_run() {
-        let files = Files::open("/dev/full", "/dev/null").unwrap();
-        let mut output = Output::new(files, true, 1).unwrap();
-        output
-            .write(Record {
-                frame: 0,
-                timestamp_ns: 0,
-                scheduled_ms: 0.0,
-                decode_ms: 0.0,
-                process_ms: 0.0,
-                work_ms: 0.0,
-                lateness_ms: 0.0,
-                status: "Tracked",
-                preparation_ms: 0.0,
-                input_wait_ms: 0.0,
-                input_underrun: false,
-                pose: Some([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
-            })
-            .unwrap();
-        assert!(output.finish().is_err());
-    }
-    #[test]
-    fn async_finish_drains_every_pose_and_timing_row() {
+    fn finish_drains_every_pose_and_timing_row() {
         let root = std::env::temp_dir().join(format!("qnx-output-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let trajectory = root.join("trajectory.txt");
         let latency = root.join("latency.csv");
-        let files = Files::open(trajectory.to_str().unwrap(), latency.to_str().unwrap()).unwrap();
-        let mut output = Output::new(files, true, 3).unwrap();
+        let mut files = Files::open(trajectory.to_str().unwrap(), latency.to_str().unwrap()).unwrap();
         for frame in 0..3 {
-            output
+            files
                 .write(Record {
                     frame,
                     timestamp_ns: frame as u64,
@@ -170,7 +94,7 @@ mod tests {
                 })
                 .unwrap();
         }
-        output.finish().unwrap();
+        files.finish().unwrap();
         assert_eq!(
             std::fs::read_to_string(&trajectory)
                 .unwrap()

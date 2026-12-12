@@ -1,5 +1,9 @@
 # Local full-sequence benchmark summary
 
+> Historical note: this is the original prototype’s laptop/WSL2 validation,
+> including async output. The merged branch is prefetch-only; async output is
+> not merged.
+
 These are diagnostic measurements on a Windows laptop, not performance guarantees or a replacement for testing on the intended Linux/QNX host. Short feature comparisons are summarized in [pipeline-results.md](../bench/runs/pipeline-results.md).
 
 ## AC-powered unchanged-upstream baseline

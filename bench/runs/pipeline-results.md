@@ -1,4 +1,9 @@
-# First buffered-pipeline validation
+# Original buffered-pipeline prototype validation
+
+> Historical note: this table is from the original prototype, which also
+> included asynchronous evidence/telemetry output. Async output is **not**
+> merged; the current branch is prefetch-only. The async columns are retained
+> here as evidence for why that path was dropped.
 
 These are development measurements on the user's laptop, **not** replacements
 for the upstream maintainer's full-sequence results. The baseline is the new

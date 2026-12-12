@@ -27,7 +27,7 @@ def main():
             directory.mkdir()
             result = subprocess.run([str(binary), "--data", str(input_data), "--max-frames", "12",
                                      "--pace", "timestamps", "--scale", "0.5", "--keypoints", "400",
-                                     "--prefetch", "4", "--async-output", "--trajectory-out", str(directory / "traj.txt"),
+                                     "--prefetch", "4", "--trajectory-out", str(directory / "traj.txt"),
                                      "--latency-out", str(directory / "latency.csv"), *extra],
                                     capture_output=True, text=True, timeout=20)
             assert result.returncode == expected, (name, result.stdout, result.stderr)
@@ -38,7 +38,6 @@ def main():
             if "--telemetry" in extra:
                 events = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
                 assert events and events[0]["t"] == "rig"
-                assert "telemetry: dropped_batches=" in result.stderr
             return rows
 
         rows = run("normal", [])
@@ -46,7 +45,7 @@ def main():
         rows = run("drop", ["--drop-every", "3"])
         assert [int(r["frame"]) for r in rows if r["status"] == "Dropped"] == [3,6,9]
         run("blank", ["--blank-every", "3"])
-        run("telemetry", ["--telemetry", "--telemetry-keypoints", "--telemetry-map", "--telemetry-capacity", "1"])
+        run("telemetry", ["--telemetry", "--telemetry-keypoints", "--telemetry-map"])
         rows = run("late", ["--delay-every", "3", "--delay-ms", "200", "--drop-late"])
         assert any(r["status"] == "DroppedLate" for r in rows)
         clip = root / "broken"
