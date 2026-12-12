@@ -1,0 +1,18 @@
+[
+  "/home/ayxsh_shxrma/qnx-work/target/release/qnx-slam",
+  "--data",
+  "/home/ayxsh_shxrma/qnx-work/data/euroc/V1_01_easy-demo",
+  "--max-frames",
+  "300",
+  "--pace",
+  "timestamps",
+  "--scale",
+  "0.5",
+  "--keypoints",
+  "400",
+  "--trajectory-out",
+  "/mnt/c/Users/ayush/.codex/worktrees/buffered-slam/kornia-slam-qnx/bench/runs/pipeline-linux-first/01-output/trajectory.txt",
+  "--latency-out",
+  "/mnt/c/Users/ayush/.codex/worktrees/buffered-slam/kornia-slam-qnx/bench/runs/pipeline-linux-first/01-output/latency.csv",
+  "--async-output"
+]

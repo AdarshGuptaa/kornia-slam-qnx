@@ -1,0 +1,20 @@
+[
+  "/data/kornia-pipeline/qnx-slam",
+  "--data",
+  "/data/kornia-demo",
+  "--max-frames",
+  "300",
+  "--pace",
+  "timestamps",
+  "--scale",
+  "0.5",
+  "--keypoints",
+  "400",
+  "--trajectory-out",
+  "/data/kornia-pipeline/01-serial/trajectory.txt",
+  "--latency-out",
+  "/data/kornia-pipeline/01-serial/latency.csv",
+  "--sched-fifo",
+  "--priority",
+  "10"
+]

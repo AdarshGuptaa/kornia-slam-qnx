@@ -1,0 +1,2 @@
+pipeline: prefetch=0 startup_preparation_ms=0.000 async_output=true telemetry_capacity=8
+pipeline: input_underruns=0 startup_preparation_ms=0.000

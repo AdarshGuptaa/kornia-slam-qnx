@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import re
 import shlex
 import subprocess
 
@@ -128,8 +129,13 @@ def main():
                 work = [float(r["work_ms"]) for r in rows]
                 late = [float(r["lateness_ms"]) for r in rows]
                 assert all(math.isfinite(v) and v >= 0 for v in work + late)
+                missed = re.search(r"\bmissed=(\d+)", run.stdout)
+                if missed is None:
+                    raise RuntimeError("runner summary missing; cannot verify deadline count")
+                # Use the runner's unrounded comparison, not rounded CSV values
+                # or a guessed 50.000 ms period (timestamps have sub-ms precision).
                 result = {"run": name, "frames": len(rows), "poses": len(trajectory.read_text().splitlines()),
-                          "misses": sum(v > 50 for v in late), "p95_work_ms": percentile(work, .95),
+                          "misses": int(missed.group(1)), "p95_work_ms": percentile(work, .95),
                           "p99_work_ms": percentile(work, .99), "max_lateness_ms": max(late),
                           "input_underruns": sum(r["input_underrun"] == "true" for r in rows),
                           "trajectory_sha256": digest(trajectory), "latency_sha256": digest(latency)}

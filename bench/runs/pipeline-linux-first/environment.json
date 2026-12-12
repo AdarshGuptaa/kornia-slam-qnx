@@ -1,0 +1,16 @@
+{
+  "source_commit": "e6ee1c1",
+  "binary_sha256": "9f0d95dd0f0b4edfffc7ed3d719351d1fb20d7e21d6cdc8fd8ee21ee3efc6eb6",
+  "camera_csv_sha256": "1da797e80f077b2c4fc06df7c62736ec6035a3f864d959d9e7e1e7112029d75d",
+  "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "created_utc": "2026-12-12T16:18:00.390613+05:30",
+  "frames": 300,
+  "scale": 0.5,
+  "keypoints": 400,
+  "pace": "timestamps",
+  "clip_manifest_sha256": "ad0d2285093835fd178af5da5365f62af9a59e0964689d9543592a10dc0b133a",
+  "cache_condition": "uncontrolled; ordered sequential runs, not cold-cache experiments",
+  "telemetry_enabled": false,
+  "mlockall_requested": false,
+  "scheduler": "host default"
+}

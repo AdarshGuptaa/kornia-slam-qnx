@@ -1,0 +1,50 @@
+[
+  {
+    "run": "01-serial",
+    "frames": 300,
+    "poses": 190,
+    "misses": 186,
+    "p95_work_ms": 71.869,
+    "p99_work_ms": 77.36,
+    "max_lateness_ms": 2029.093,
+    "input_underruns": 0,
+    "trajectory_sha256": "ebd53a46ee26ba40724613ed5cbbbb265ca95d04261d920d28f26eb05796e81e",
+    "latency_sha256": "ab9463188852f62e40ca26f387c61bc3120fff0dabe3fa9447a78854f0c1cc8b"
+  },
+  {
+    "run": "01-prefetch",
+    "frames": 300,
+    "poses": 190,
+    "misses": 181,
+    "p95_work_ms": 72.77,
+    "p99_work_ms": 79.491,
+    "max_lateness_ms": 1460.492,
+    "input_underruns": 0,
+    "trajectory_sha256": "8f0636b33d454c0b81a28d71b5d685a8f8efeac48bf28d3abfc5fa1f9a710f6b",
+    "latency_sha256": "206e67e74b08124b7feaeba57518054d15779771c1035aa4c34e65fa2a21ba80"
+  },
+  {
+    "run": "01-output",
+    "frames": 300,
+    "poses": 190,
+    "misses": 186,
+    "p95_work_ms": 70.462,
+    "p99_work_ms": 76.096,
+    "max_lateness_ms": 1855.822,
+    "input_underruns": 0,
+    "trajectory_sha256": "ebd53a46ee26ba40724613ed5cbbbb265ca95d04261d920d28f26eb05796e81e",
+    "latency_sha256": "ec2a6edbce4dc1d28c0813b293d7ea3095a8db0c1d0971178db9860bb667bb34"
+  },
+  {
+    "run": "01-buffered",
+    "frames": 300,
+    "poses": 190,
+    "misses": 183,
+    "p95_work_ms": 64.237,
+    "p99_work_ms": 70.703,
+    "max_lateness_ms": 769.411,
+    "input_underruns": 0,
+    "trajectory_sha256": "d0fd0e6c0eb207717217a1f24c7b0e63c08ed625dba6ff6013aa0b8998e0afc1",
+    "latency_sha256": "238543207958a3648d88633d56d583bb267b2274cd1a7d4db7d8d434a87299d7"
+  }
+]

@@ -264,6 +264,56 @@ fn status_str(status: TrackingStatus) -> &'static str {
     }
 }
 
+#[cfg(test)]
+mod preparation_tests {
+    use super::*;
+    #[test]
+    fn buffered_images_match_sequential_pixels_and_preserve_error_order() {
+        let root = std::env::temp_dir().join(format!("qnx-prepare-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("frame.png");
+        GrayImage::from_fn(8, 8, |x, y| Luma([(x * 17 + y * 3) as u8]))
+            .save(&path)
+            .unwrap();
+        let frame = Frame {
+            timestamp_ns: 123,
+            path,
+        };
+        let missing = Frame {
+            timestamp_ns: 124,
+            path: root.join("missing.png"),
+        };
+        let size = ImageSize {
+            width: 4,
+            height: 4,
+        };
+        let cases = vec![
+            (frame.clone(), false),
+            (missing, false),
+            (frame.clone(), true),
+        ];
+        let stream = prefetch::Prefetch::start(cases, 2, move |(frame, blank)| {
+            (frame.timestamp_ns, prepare(&frame, size, 0.5, blank))
+        })
+        .unwrap();
+        let ((stamp, normal), _, _) = stream.next().unwrap();
+        assert_eq!(stamp, 123);
+        assert_eq!(
+            normal.unwrap().image.as_slice(),
+            prepare(&frame, size, 0.5, false).unwrap().image.as_slice()
+        );
+        let ((stamp, error), _, _) = stream.next().unwrap();
+        assert_eq!(stamp, 124);
+        assert!(error.is_err());
+        let ((stamp, blank), _, _) = stream.next().unwrap();
+        assert_eq!(stamp, 123);
+        assert_eq!(blank.unwrap().image.as_slice(), &[0; 16]);
+        drop(stream);
+        std::fs::remove_file(frame.path).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+}
+
 fn main() -> Result<()> {
     let args: Args = argh::from_env();
 
