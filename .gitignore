@@ -10,3 +10,6 @@ __pycache__/
 *.bin
 *.log
 *.zip
+
+# Large raw telemetry remains local; tracked indexes retain hashes and counts.
+/bench/runs/**/telemetry.jsonl.gz

@@ -1,0 +1,37 @@
+{
+  "started_utc": "2026-12-12T14:08:29.214959+00:00",
+  "finished_utc": "2026-12-12T14:08:49.475998+00:00",
+  "sampled_ac_valid": true,
+  "samples": [
+    {
+      "utc": "2026-12-12T14:08:21.3181916Z",
+      "power": "Online",
+      "battery_fraction": 0.51
+    },
+    {
+      "utc": "2026-12-12T14:08:26.3224270Z",
+      "power": "Online",
+      "battery_fraction": 0.51
+    },
+    {
+      "utc": "2026-12-12T14:08:31.3289669Z",
+      "power": "Online",
+      "battery_fraction": 0.52
+    },
+    {
+      "utc": "2026-12-12T14:08:36.3378523Z",
+      "power": "Online",
+      "battery_fraction": 0.52
+    },
+    {
+      "utc": "2026-12-12T14:08:41.3447128Z",
+      "power": "Online",
+      "battery_fraction": 0.52
+    },
+    {
+      "utc": "2026-12-12T14:08:46.3513018Z",
+      "power": "Online",
+      "battery_fraction": 0.52
+    }
+  ]
+}

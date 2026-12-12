@@ -1,0 +1,16 @@
+{
+  "source_commit": "2070c49",
+  "binary_sha256": "f9c795f359e1a5234346a550a2f3d1e801768ddc0f34ec073763ab98abfafa52",
+  "camera_csv_sha256": "fde68e2c385fba8b927023b912bf37ff48e33128035efe852e396e6dbb499877",
+  "os": "QNX kornia-qnx-lab 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
+  "created_utc": "2026-12-12T14:26:57.019396+00:00",
+  "frames": 2912,
+  "scale": 0.5,
+  "keypoints": 400,
+  "pace": "timestamps",
+  "clip_manifest_sha256": "f99366c1fe6fcc854cb206156e3696e9071030268de529520a2f838102d77d03",
+  "cache_condition": "uncontrolled; ordered sequential runs, not cold-cache experiments",
+  "telemetry_enabled": true,
+  "mlockall_requested": true,
+  "scheduler": "SCHED_FIFO priority 10 requested"
+}

@@ -1,0 +1,2 @@
+mlockall: current and future pages locked
+sched: SCHED_FIFO priority 10

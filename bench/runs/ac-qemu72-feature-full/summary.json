@@ -1,0 +1,14 @@
+[
+  {
+    "run": "01-serial",
+    "frames": 2912,
+    "poses": 2749,
+    "misses": 2819,
+    "p95_work_ms": 128.883,
+    "p99_work_ms": 169.755,
+    "max_lateness_ms": 133727.796,
+    "input_underruns": null,
+    "trajectory_sha256": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+    "latency_sha256": "c5e13817f7cc3c074c77534036d6051ed1f7018ff0217682af39ba231aeedcf6"
+  }
+]

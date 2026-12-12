@@ -1,0 +1,282 @@
+{
+  "started_utc": "2026-12-12T14:21:13.069860+00:00",
+  "finished_utc": "2026-12-12T14:25:42.849061+00:00",
+  "sampled_ac_valid": true,
+  "samples": [
+    {
+      "utc": "2026-12-12T14:21:07.4838882Z",
+      "power": "Online",
+      "battery_fraction": 0.65
+    },
+    {
+      "utc": "2026-12-12T14:21:12.4927964Z",
+      "power": "Online",
+      "battery_fraction": 0.65
+    },
+    {
+      "utc": "2026-12-12T14:21:17.4995636Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:22.5096067Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:27.5149942Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:32.5234645Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:37.5293958Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:42.5374455Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:47.5454867Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:52.5534506Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:21:57.5603108Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:22:02.5688276Z",
+      "power": "Online",
+      "battery_fraction": 0.66
+    },
+    {
+      "utc": "2026-12-12T14:22:07.5758217Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:12.5839715Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:17.5906068Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:22.5998979Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:27.6071562Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:32.6142082Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:37.6213768Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:42.6286708Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:47.6368667Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:52.6451109Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:22:57.6529127Z",
+      "power": "Online",
+      "battery_fraction": 0.67
+    },
+    {
+      "utc": "2026-12-12T14:23:02.6598364Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:07.6676771Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:12.6758748Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:17.6824972Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:22.6898493Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:27.6976793Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:32.7046081Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:37.7140535Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:42.7209408Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:47.7290575Z",
+      "power": "Online",
+      "battery_fraction": 0.68
+    },
+    {
+      "utc": "2026-12-12T14:23:52.7367804Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:23:57.7438229Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:02.7563877Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:07.7607107Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:12.7780691Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:17.7843296Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:22.7964739Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:27.8043594Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:32.8150921Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:37.8220405Z",
+      "power": "Online",
+      "battery_fraction": 0.69
+    },
+    {
+      "utc": "2026-12-12T14:24:42.8239114Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:24:47.8286170Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:24:52.8413756Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:24:57.8521151Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:02.8559698Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:07.8696319Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:12.8778397Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:17.8841673Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:22.8959601Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:27.9004442Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:32.9061783Z",
+      "power": "Online",
+      "battery_fraction": 0.7
+    },
+    {
+      "utc": "2026-12-12T14:25:37.9140810Z",
+      "power": "Online",
+      "battery_fraction": 0.71
+    }
+  ]
+}

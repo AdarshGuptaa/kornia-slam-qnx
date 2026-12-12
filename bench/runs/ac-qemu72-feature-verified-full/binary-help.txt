@@ -1,0 +1,38 @@
+Usage: qnx-slam --data <data> [--start-frame <start-frame>] [--max-frames <max-frames>] [--pace <pace>] [--rate <rate>] [--scale <scale>] [--keypoints <keypoints>] [--trajectory-out <trajectory-out>] [--latency-out <latency-out>] [--telemetry] [--telemetry-keypoints] [--telemetry-map] [--sched-fifo] [--priority <priority>] [--mlockall] [--drop-every <drop-every>] [--blank-every <blank-every>] [--delay-every <delay-every>] [--delay-ms <delay-ms>] [--drop-late] [--prefetch <prefetch>] [--async-output] [--telemetry-capacity <telemetry-capacity>]
+
+Replay a EuRoC cam0 sequence through kornia-slam and write a TUM trajectory.
+
+Options:
+  --data            euroc sequence directory (contains mav0/cam0)
+  --start-frame     first frame to process
+  --max-frames      number of frames to process; 0 = all
+  --pace            pacing: fixed (use --rate) or timestamps (use the dataset
+                    clock)
+  --rate            fixed replay rate in Hz; 0 = unpaced; ignored with --pace
+                    timestamps
+  --scale           image scale factor and intrinsic scale (1.0 = native, 0.5 =
+                    half)
+  --keypoints       ORB keypoints per frame; lower is faster
+  --trajectory-out  trajectory output in TUM format
+  --latency-out     per-frame end-to-end timing CSV
+  --telemetry       emit newline-delimited json telemetry on stdout
+  --telemetry-keypoints
+                    include 2d keypoints in telemetry
+  --telemetry-map   include map points in telemetry on keyframes
+  --sched-fifo      request sched_fifo for this process (QNX and Linux)
+  --priority        scheduling priority used with sched_fifo
+  --mlockall        lock current and future pages into memory
+  --drop-every      drop every Nth frame after the first (0 = never)
+  --blank-every     replace every Nth frame after the first with a black image
+                    (0 = never)
+  --delay-every     sleep before every Nth frame after the first (0 = never)
+  --delay-ms        delay in milliseconds for --delay-every
+  --drop-late       drop frames more than one period late instead of processing
+                    them
+  --prefetch        prepared-image queue capacity; 0 preserves sequential
+                    preparation
+  --async-output    write evidence and telemetry outside the processing thread
+  --telemetry-capacity
+                    bounded telemetry queue capacity in frame batches
+  --help, help      display usage information
+

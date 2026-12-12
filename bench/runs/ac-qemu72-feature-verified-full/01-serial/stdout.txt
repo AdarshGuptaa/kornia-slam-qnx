@@ -1,0 +1,1 @@
+Full stdout retained losslessly in telemetry.jsonl.gz; see telemetry-index.json for counts and SHA-256.

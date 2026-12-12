@@ -1,0 +1,90 @@
+[
+  {
+    "run": "01-serial",
+    "timing": {
+      "missed": 2836.0,
+      "proc_misses": 1388.0,
+      "p50_work": 81.1,
+      "p95_work": 109.0,
+      "p99_work": 164.0,
+      "p50_proc": 49.3,
+      "p99_proc": 120.0,
+      "max_late": 97330.6
+    },
+    "accuracy": {
+      "pose": "body",
+      "n_est": 2749,
+      "n_assoc": 2730,
+      "total_frames": 2912,
+      "tracked_pct": 93.75,
+      "ate_se3_rmse": 1.4983,
+      "ate_se3_mean": 1.3324,
+      "jumps": 1,
+      "ate_sim3_rmse": 1.4268,
+      "ate_sim3_mean": 1.203,
+      "sim3_scale": 1.61892,
+      "rpe1": {
+        "n": 2690,
+        "trans_rmse": 0.4229,
+        "yaw_rmse_deg": 7.297
+      },
+      "rpe10": {
+        "n": 2477,
+        "trans_rmse": 2.4969,
+        "yaw_rmse_deg": 35.054
+      }
+    },
+    "trajectory_sha256": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+    "artifacts_sha256": {
+      "stdout.txt": "a2d839e4d86b234cf62df67e020638d3ee383a1e64a894b593d4c717f67019df",
+      "stderr.txt": "e47503b26fa6ce8e12900a2ce934365c75a1d2a0266c578f317cc69046faf541",
+      "latency.csv": "ae8f8e656f8b1b9bed3818cb31c93dd7a3e8703b5b1e730753c51542f70f1b04",
+      "trajectory.txt": "36eeb417b37db7adf934fda453962f3d5ea59da27781b702cb8e0e6057511f21",
+      "accuracy.json": "6b31470352283184389f24bebbf76d35f57e8a698b5f25a57fa61d179c2dde26"
+    }
+  },
+  {
+    "run": "02-serial",
+    "timing": {
+      "missed": 2816.0,
+      "proc_misses": 2034.0,
+      "p50_work": 88.3,
+      "p95_work": 117.1,
+      "p99_work": 182.6,
+      "p50_proc": 55.3,
+      "p99_proc": 133.9,
+      "max_late": 118301.8
+    },
+    "accuracy": {
+      "pose": "body",
+      "n_est": 2802,
+      "n_assoc": 2783,
+      "total_frames": 2912,
+      "tracked_pct": 95.57,
+      "ate_se3_rmse": 1.3968,
+      "ate_se3_mean": 1.2777,
+      "jumps": 0,
+      "ate_sim3_rmse": 0.811,
+      "ate_sim3_mean": 0.6851,
+      "sim3_scale": 3.17212,
+      "rpe1": {
+        "n": 2763,
+        "trans_rmse": 0.42,
+        "yaw_rmse_deg": 1.456
+      },
+      "rpe10": {
+        "n": 2583,
+        "trans_rmse": 2.4141,
+        "yaw_rmse_deg": 2.68
+      }
+    },
+    "trajectory_sha256": "af8edeccf544fa20e4436a9fa82fbae06d6546bc3494567ec6897a96ebbad5ae",
+    "artifacts_sha256": {
+      "stdout.txt": "090b6efe5b9ad637ff50d49a94c40e113d3212cefa7564b0fbd880eca3b21de9",
+      "stderr.txt": "e47503b26fa6ce8e12900a2ce934365c75a1d2a0266c578f317cc69046faf541",
+      "latency.csv": "fe21fde7e26fd8fa65d94185812df4912a148e8d474be8b6df9734722c1e7551",
+      "trajectory.txt": "af8edeccf544fa20e4436a9fa82fbae06d6546bc3494567ec6897a96ebbad5ae",
+      "accuracy.json": "6efd4d561c9a91cfe554189b8cf0cacfa4ddd8fd904d9d043aa4916ffbb37c49"
+    }
+  }
+]
