@@ -121,6 +121,29 @@ impl Output {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn evidence_flush_failure_invalidates_the_run() {
+        let files = Files::open("/dev/full", "/dev/null").unwrap();
+        let mut output = Output::new(files, true, 1).unwrap();
+        output
+            .write(Record {
+                frame: 0,
+                timestamp_ns: 0,
+                scheduled_ms: 0.0,
+                decode_ms: 0.0,
+                process_ms: 0.0,
+                work_ms: 0.0,
+                lateness_ms: 0.0,
+                status: "Tracked",
+                preparation_ms: 0.0,
+                input_wait_ms: 0.0,
+                input_underrun: false,
+                pose: Some([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+            })
+            .unwrap();
+        assert!(output.finish().is_err());
+    }
     #[test]
     fn async_finish_drains_every_pose_and_timing_row() {
         let root = std::env::temp_dir().join(format!("qnx-output-{}", std::process::id()));
