@@ -51,6 +51,27 @@ def require_online(path):
         raise RuntimeError("Power-monitor sample is stale; benchmark refused")
 
 
+def telemetry_manifest(payload):
+    counts = Counter()
+    lines = payload.decode().splitlines()
+    incomplete_last_event = False
+    for idx, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            # A bounded-shutdown writer can lose its last in-flight event.
+            # Preserve that fact and the raw stream, not a fake complete log.
+            if idx == len(lines)-1:
+                incomplete_last_event = True
+                continue
+            raise
+        counts[event.get("t", "unknown")] += 1
+    return {"uncompressed_bytes":len(payload), "uncompressed_sha256":hashlib.sha256(payload).hexdigest(),
+            "event_counts":dict(counts), "incomplete_last_event":incomplete_last_event}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
@@ -161,10 +182,7 @@ def main():
                     payload = run.stdout.encode()
                     with gzip.open(directory/"telemetry.jsonl.gz", "wb", compresslevel=1) as stream:
                         stream.write(payload)
-                    counts = Counter(json.loads(line).get("t", "unknown") for line in run.stdout.splitlines() if line.strip())
-                    (directory/"telemetry-index.json").write_text(json.dumps({
-                        "uncompressed_bytes":len(payload), "uncompressed_sha256":hashlib.sha256(payload).hexdigest(),
-                        "event_counts":dict(counts)}, indent=2)+"\n")
+                    (directory/"telemetry-index.json").write_text(json.dumps(telemetry_manifest(payload), indent=2)+"\n")
                     (directory/"stdout.txt").write_text("Full stdout retained losslessly in telemetry.jsonl.gz; see telemetry-index.json for counts and SHA-256.\n")
                 else:
                     (directory / "stdout.txt").write_text(run.stdout)
