@@ -16,7 +16,8 @@ Linux was Ubuntu in WSL2 on this laptop. QNX 8 ran with KVM, 2 guest vCPUs,
 512 MiB RAM, an IDE disk, and FIFO 10 requested by the runner. This is not the
 maintainer's 4-vCPU / 2-GB setup. Worker scheduling was inherited, not separately
 measured. Raw commands, stdout/stderr, timings, trajectories and binary/input
-hashes are retained in the corresponding directories.
+hashes are preserved locally in ignored run directories; generated raw evidence
+is excluded from this PR.
 
 | Environment | Mode | Missed / 300 | p95 work | Maximum output age |
 | --- | --- | ---: | ---: | ---: |

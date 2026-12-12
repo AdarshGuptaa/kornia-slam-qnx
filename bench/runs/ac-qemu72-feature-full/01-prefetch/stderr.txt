@@ -1,3 +1,0 @@
-Unrecognized argument: --prefetch
-
-Run qnx-slam --help for more information.

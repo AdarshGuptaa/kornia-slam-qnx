@@ -33,10 +33,10 @@ Keep AC power, VM allocation, FIFO policy, telemetry settings and input fixed. A
 
 ## Current evidence and limits
 
-Earlier short Linux/QNX comparisons and failure-path tests are retained under `bench/runs/pipeline-*`. Eleven Rust unit tests passed during implementation. Those short runs did not establish near-zero misses.
+Earlier short Linux/QNX comparison results are summarized in [pipeline-results.md](../bench/runs/pipeline-results.md); generated raw artifacts are preserved locally and excluded from this PR. Eleven Rust unit tests passed during implementation. Those short runs did not establish near-zero misses.
 
-The new full AC/QEMU 7.2.22 **unchanged upstream** runs completed with 2,836 and 2,816 misses out of 2,912 frames (median work 81.1 and 88.3 ms). Each acknowledged memory locking and FIFO 10. Power samples remained online. Accuracy and raw CSV/trajectories are under `bench/runs/ac-qemu72-upstream-full/`. KVM still runs inside WSL2/Windows, so this is not an exact reproduction of a direct Linux host. AC and emulator changed together; their effects cannot be separated.
+The new full AC/QEMU 7.2.22 **unchanged upstream** runs completed with 2,836 and 2,816 misses out of 2,912 frames (median work 81.1 and 88.3 ms). Each acknowledged memory locking and FIFO 10. Power samples remained online. See [local-benchmark-summary.md](local-benchmark-summary.md) for accuracy and environment details; raw CSVs and trajectories remain local. KVM still runs inside WSL2/Windows, so this is not an exact reproduction of a direct Linux host. AC and emulator changed together; their effects cannot be separated.
 
-`ac-qemu72-feature-full` is a rejected stale-binary attempt, explicitly labelled. `ac-qemu72-feature-verified-full` verified the rebuilt feature binary but was interrupted at the user's request to hand testing to their teammate. Neither establishes full-sequence feature performance. Large compressed telemetry streams stay local and are excluded from Git; committed indexes record their hashes, counts and truncation status.
+An initial feature comparison used a stale upstream binary and was rejected. A subsequent attempt verified the rebuilt feature binary but was interrupted when testing was handed over. Neither establishes full-sequence feature performance. Raw artifacts, telemetry indexes and recordings remain local in ignored directories.
 
 Please check all modes finish without errors or dropped input, essential CSV rows match input timestamp order, poses retain useful accuracy/coverage, and prefetch startup/input-underrun and telemetry-drop/shutdown counters are reported. Near-zero misses remains a goal, not an achieved result.

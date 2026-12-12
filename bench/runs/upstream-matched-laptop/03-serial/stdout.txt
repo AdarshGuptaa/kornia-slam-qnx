@@ -1,1 +1,0 @@
-frames=2912 errors=0 decode_errors=0 dropped=0 pace=Timestamps sensor_hz=20.0 period_ms=50.0 missed=2912 proc_misses=2702 p50_work=139.0ms p95_work=249.1ms p99_work=349.4ms max_work=1740.4ms p50_late=175263.2ms p95_late=288073.0ms p99_late=296905.1ms max_late=300115.6ms p50_proc=85.0ms p99_proc=227.8ms rss_kb=n/a

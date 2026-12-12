@@ -1,8 +1,0 @@
-{
-  "PowerLineStatus": "Offline",
-  "BatteryLifePercent": 0.43,
-  "CurrentClockSpeedMHz": 2502,
-  "ReportedMaxClockSpeedMHz": 3201,
-  "PercentProcessorPerformanceSample": 44,
-  "Observation": "Sample during first full run; no power settings changed"
-}
