@@ -2,8 +2,10 @@
 """Record matched sequential/prefetch/output runs on the host or a localhost QNX VM."""
 import argparse
 import csv
+from collections import Counter
 from datetime import datetime, timezone, timedelta
 import hashlib
+import gzip
 import io
 import json
 import math
@@ -66,6 +68,7 @@ def main():
     p.add_argument("--first-after-guest-reboot", action="store_true",
                    help="label first run as post-reboot; caller must actually reboot first")
     p.add_argument("--power-log", type=Path, help="live JSONL from watch-benchmark-power.ps1; enforces sampled AC power")
+    p.add_argument("--telemetry", action="store_true", help="enable frame, keypoint and map telemetry with a fast-draining host reader")
     a = p.parse_args()
     modes = a.modes.split(",")
     if not modes or any(m not in MODES for m in modes) or a.repeat < 1 or a.frames < 1 or a.timeout < 1:
@@ -117,7 +120,7 @@ def main():
                    "cache_condition": ("first run after guest reboot, subsequent runs warm; host cache uncontrolled"
                                        if a.first_after_guest_reboot else
                                        "uncontrolled; ordered sequential runs, not cold-cache experiments"),
-                   "telemetry_enabled": False, "mlockall_requested": a.mlockall,
+                   "telemetry_enabled": a.telemetry, "mlockall_requested": a.mlockall,
                    "scheduler": "SCHED_FIFO priority 10 requested" if ssh else "host default"}
     (a.output / "environment.json").write_text(json.dumps(environment, indent=2)+"\n")
     results = []
@@ -144,6 +147,8 @@ def main():
                     command += ["--sched-fifo", "--priority", "10"]
                 if a.mlockall:
                     command += ["--mlockall"]
+                if a.telemetry:
+                    command += ["--telemetry", "--telemetry-keypoints", "--telemetry-map"]
                 (directory / "command.json").write_text(json.dumps(command, indent=2)+"\n")
                 if a.power_log:
                     require_online(a.power_log)
@@ -152,9 +157,23 @@ def main():
                 run = subprocess.run([*ssh, shlex.join(command)] if ssh else command,
                                      capture_output=True, text=True, timeout=a.timeout)
                 finished_utc = datetime.now(timezone.utc)
-                (directory / "stdout.txt").write_text(run.stdout)
+                if a.telemetry:
+                    payload = run.stdout.encode()
+                    with gzip.open(directory/"telemetry.jsonl.gz", "wb", compresslevel=1) as stream:
+                        stream.write(payload)
+                    counts = Counter(json.loads(line).get("t", "unknown") for line in run.stdout.splitlines() if line.strip())
+                    (directory/"telemetry-index.json").write_text(json.dumps({
+                        "uncompressed_bytes":len(payload), "uncompressed_sha256":hashlib.sha256(payload).hexdigest(),
+                        "event_counts":dict(counts)}, indent=2)+"\n")
+                    (directory/"stdout.txt").write_text("Full stdout retained losslessly in telemetry.jsonl.gz; see telemetry-index.json for counts and SHA-256.\n")
+                else:
+                    (directory / "stdout.txt").write_text(run.stdout)
                 (directory / "stderr.txt").write_text(run.stderr)
-                print(run.stdout, end="", flush=True)
+                if a.telemetry:
+                    summaries = [line for line in run.stderr.splitlines() if line.startswith("frames=")]
+                    print("\n".join(summaries), flush=True)
+                else:
+                    print(run.stdout, end="", flush=True)
                 if ssh:
                     for source, dest in ((traj_arg, trajectory), (csv_arg, latency)):
                         subprocess.run([*scp, f"root@127.0.0.1:{source}", str(dest)], check=True)
@@ -182,7 +201,7 @@ def main():
                 work = [float(r["work_ms"]) for r in rows]
                 late = [float(r["lateness_ms"]) for r in rows]
                 assert all(math.isfinite(v) and v >= 0 for v in work + late)
-                missed = re.search(r"\bmissed=(\d+)", run.stdout)
+                missed = re.search(r"\bmissed=(\d+)", run.stderr if a.telemetry else run.stdout)
                 if missed is None:
                     raise RuntimeError("runner summary missing; cannot verify deadline count")
                 # Use the runner's unrounded comparison, not rounded CSV values
