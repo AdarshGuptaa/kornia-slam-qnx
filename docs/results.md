@@ -93,6 +93,41 @@ successful-frame work, and they are single runs. The gap is primarily the
 guest OS/scheduler; IDE vs virtio disk and the guest kernel remain as disclosed
 differences.
 
+## Why QNX trails Linux in this VM
+
+The gap is not one thing. The measured split at native 20 Hz:
+
+| Component | QNX warm runs | Linux QEMU |
+|---|---:|---:|
+| Decode p50 | 3.0–3.2 ms | 1.2 ms |
+| Decode p99, warm / cold | 8.1 / 20.8 ms | 3.4 ms |
+| Estimator + tracking p50 | 24.2–25.6 ms | 19.1 ms |
+| Work p50 | 30.5–31.6 ms | 22.9 ms |
+| Work p99 | 46.5–46.9 ms | 32.6 ms |
+
+- **Decode:** QNX uses an IDE disk; Linux uses virtio. That explains most of
+  the decode gap and the cold-cache p99 blow-up.
+- **Estimator:** the remaining ~5 ms is QNX thread/syscall/microkernel overhead
+  plus the `atomic-wait` spin fallback used by faer’s worker pool. The fallback
+  burns CPU instead of parking idle workers.
+- **Tail:** median work is stable across QNX repeats; deadline misses are
+  driven by the tail. The first warm run missed 12, a warm repeat 17, and a
+  cold-cache run 128.
+
+The 25 Hz and 30 Hz stress rows are a separate effect. At 25 Hz the QNX p50
+work (31 ms) fits the 40 ms budget, but the tail exceeds it and the no-drop
+schedule accumulates misses. At 30 Hz the QNX p50 work (34.2 ms) already
+exceeds the 33.3 ms budget, so 2401/2912 late is a growing backlog, not a
+per-frame 34 ms result.
+
+The CPU-hog pair shows the opposite direction: QNX FIFO 20 misses 3/300 while
+Linux FIFO 20 misses 17/300. QNX’s scheduler is not the weakness; baseline
+worker throughput and disk I/O are.
+
+These attributions come from the decode/process split, not an isolated CPU or
+I/O profile. The next experiments would be a virtio QNX disk and a blocking
+`atomic-wait` backend.
+
 ## QNX memory and telemetry, 300 frames
 
 | Experiment | Missed | p50 work | p99 work | p50 late | p99 late | max late | p99 proc |

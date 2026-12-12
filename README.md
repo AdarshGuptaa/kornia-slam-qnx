@@ -114,8 +114,14 @@ backlog. The QNX 30 Hz row is a ~19 s backlog, not a 34 ms per-frame result.
 Linux produced the same trajectory at all four schedules. QNX native was run
 three times: warm runs missed 12 and 17 frames, a cold-cache run missed 128.
 The cold run’s decode p99 rose from 8.1 to 20.8 ms on the IDE disk. The
-bare-metal fixed-rate rows are an earlier pass. Full details, RPE, fault
-injection, and memory: [`docs/results.md`](docs/results.md).
+bare-metal fixed-rate rows are an earlier pass.
+
+QNX’s per-frame gap is roughly 2 ms of disk decode (IDE vs virtio) and 5 ms of
+worker/thread overhead. Deadline misses come from the tail, not the median. At
+30 Hz the QNX p50 work already exceeds the 33.3 ms budget, so the 2401 count is
+backlog. Under four CPU hogs, QNX FIFO is stronger than Linux FIFO (3 vs 17
+missed). Full details, RPE, fault injection, and memory:
+[`docs/results.md`](docs/results.md).
 
 ## Architecture
 

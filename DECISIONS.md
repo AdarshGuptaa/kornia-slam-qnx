@@ -763,6 +763,27 @@ what changed, but why the current shape is the way it is.
   state: warm 12/17 missed, cold 128. The README and results now lead with the
   same-VM pair; the old bare-metal-vs-QNX framing is removed.
 
+#### D-042 — Explain the QNX gap by I/O and worker overhead, not the scheduler
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+- **Context:** The identical-VM comparison shows QNX slower per frame, and the
+  native result varies from 12 to 128 misses. Reporting only the best run or
+  calling the QNX scheduler weak would both be wrong: under four CPU hogs,
+  QNX FIFO misses 3/300 while Linux FIFO misses 17/300.
+- **Decision:** Record the decode/process split, the warm/cold repeat spread,
+  and the fixed-rate backlog. Attribute the baseline gap to the IDE-vs-virtio
+  disk and QNX worker/thread overhead (including the `atomic-wait` spin
+  fallback). Treat the 25/30 Hz misses as schedule backlog, not per-frame cost.
+- **Alternatives:** Report only the warm 12-miss run; claim QNX scheduling is
+  worse; lower keypoints to hide the gap.
+- **Why:** The data support a throughput/disk explanation, while the hog result
+  supports QNX’s priority scheduling. Mixing them would misstate both.
+- **Consequences:** QNX native is reported as 12–17 warm / 128 cold, ATE
+  1.498–1.525 m. QNX 30 Hz p50 work (34.2 ms) exceeds the 33.3 ms budget, so
+  its 2401 late count is backlog. The next experiments are a virtio QNX disk
+  and a blocking `atomic-wait` backend; neither is claimed as measured.
+
 ## Rejected options
 
 These were considered and deliberately not chosen.
@@ -809,6 +830,8 @@ These were considered and deliberately not chosen.
 | `2d6d6ea` | Review close-out: failure stats, qnx-msg errors, metadata |
 | `a7ad59a` | Record final review commit in decision log |
 | `368fdce` | Identical-VM Linux benchmarks and Linux/QNX comparison |
+| `9b0903a` | Record Linux VM benchmark commit |
+| `14f57f6` | QNX cache variance and matched hog stress |
 
 ## Open decisions and next steps
 
