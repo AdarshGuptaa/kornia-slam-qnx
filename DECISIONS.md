@@ -697,10 +697,11 @@ what changed, but why the current shape is the way it is.
 - **Alternatives:** Use host-side load; shell busy loops; no stress test.
 - **Why:** It isolates QNX scheduler behavior from host load and uses the same
   binary, dataset, rate, and frame count on both sides.
-- **Consequences:** 4 hog threads: no FIFO → 300/300 missed, p50 work 151.0 ms,
-  p50 late 11.5 s, p99 late 30.5 s; FIFO 20 → 1/300 missed, p50 work 30.3 ms,
-  p99 late 47.0 ms. This is the strongest QNX-specific result. The hog is a
-  busy-spin shortcut, not a power benchmark.
+- **Consequences:** 4 hog threads: no FIFO → 300/300 missed, p50 work
+  154.9 ms, p50 late 11.5 s, p99 late 29.7 s; FIFO 20 → 3/300 missed,
+  p50 work 30.4 ms, p99 late 49.5 ms. Both runs use `mlockall`. This is the
+  strongest QNX-specific result. The hog is a busy-spin shortcut, not a power
+  benchmark.
 
 #### D-039 — Measure QNX message passing directly
 
@@ -757,8 +758,9 @@ what changed, but why the current shape is the way it is.
   0/2912 at 25 Hz, and 29/2912 at 30 Hz; QNX misses 12, 290, and 2401. Linux
   produced the same trajectory at every rate, while QNX’s native/25 Hz runs
   have one jump and higher yaw RPE. Under four CPU hogs at native 20 Hz, FIFO
-  20 gives QNX 1/300 missed and Linux 17/300; without FIFO, QNX misses 300 and
-  Linux 299, with a 30 s vs 78 s tail. The README and results now lead with the
+  20 gives QNX 3/300 missed and Linux 17/300; without FIFO, QNX misses 300 and
+  Linux 299, with a 30 s vs 78 s tail. QNX native repeats vary with cache
+  state: warm 12/17 missed, cold 128. The README and results now lead with the
   same-VM pair; the old bare-metal-vs-QNX framing is removed.
 
 ## Rejected options
@@ -815,7 +817,7 @@ These were considered and deliberately not chosen.
 | Windows benchmark | Runner is portable; no MSVC run yet | Install Rust MSVC on the Windows partition and run the same 300/2912-frame window |
 | Stereo/IMU/VIO | Runner is monocular only | Extend the runner or use the upstream app on the host |
 | Second sequence | Only `V1_01_easy` downloaded | Fetch `MH_01_easy` from a mirror or the 12 GB Machine Hall archive |
-| Stress test | Verified: FIFO 1/300 vs no-FIFO 300/300 with retained artifacts | Add a priority-inheritance test and a QNX resource manager |
+| Stress test | Verified: FIFO 3/300 vs no-FIFO 300/300, both mlockall, retained artifacts | Add a priority-inheritance test and a QNX resource manager |
 | Resource manager | Not implemented | `/dev/slam` exposing pose to other QNX processes |
 | Priority inheritance | Not tested | A low-priority lock holder vs the tracker, with and without `PTHREAD_PRIO_INHERIT` |
 | Hypervisor | Not implemented | SLAM VM beside a safety-controller VM |

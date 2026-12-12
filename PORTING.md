@@ -264,8 +264,8 @@ QNX stress, 300 native frames:
 
 | Load | Missed | p50 work | p99 work | p50 late | p99 late |
 |---|---:|---:|---:|---:|---:|
-| 4 hogs, `SCHED_FIFO` 20 | 1 | 30.3 ms | 46.7 ms | 30.6 ms | 47.0 ms |
-| 4 hogs, no `SCHED_FIFO` | 300 | 151.0 ms | 288.4 ms | 11.5 s | 30.5 s |
+| 4 hogs, `SCHED_FIFO` 20 | 3 | 30.4 ms | 49.1 ms | 30.8 ms | 49.5 ms |
+| 4 hogs, no `SCHED_FIFO` | 300 | 154.9 ms | 236.0 ms | 11.5 s | 29.7 s |
 
 Fault injection, 300 native frames: drop every 50th → 1 missed; blank every
 50th → 0 missed; delay every 50th by 100 ms → 23 missed.

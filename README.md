@@ -9,10 +9,12 @@ QNX Global Hackathon 2026
 > **Status: QNX real-time evaluation pass.** The monocular runner builds
 > for `x86_64-pc-qnx` and runs in a QNX 8.0 QEMU target under `SCHED_FIFO`.
 > On the full 2912-frame EuRoC `V1_01_easy` sequence at 20 Hz cadence
-> (**0.5 scale / 400 keypoints**), QNX misses 12 frames (ATE 1.498 m). In an
-> identical 4-vCPU / 2 GB QEMU guest, Linux misses 0 (ATE 1.282 m); bare-metal
-> Linux misses 2. Under four CPU hogs, QNX `SCHED_FIFO` 20 misses 1/300;
-> without it, the same load misses all 300 with a ~30 s lateness tail.
+> (**0.5 scale / 400 keypoints**), QNX misses 12–17 warm-cache frames and 128
+> on a cold-cache run (ATE 1.498–1.525 m). In an identical 4-vCPU / 2 GB QEMU
+> guest, Linux misses 0 (ATE 1.282 m); bare-metal Linux misses 2. Under four
+> CPU hogs, QNX `SCHED_FIFO` 20 misses 3/300; without it, the same load misses
+> all 300 with a ~30 s lateness tail. Linux misses 17/300 with FIFO and
+> 299/300 without.
 > Live Rerun telemetry, `mlockall`, fault injection, and a same-process QNX
 > message-passing benchmark are included.
 
@@ -78,10 +80,10 @@ period late, or the frame failed to decode/process.
 | Host build, Linux | pass |
 | QNX cross-build, `x86_64-pc-qnx` | pass, QNX ELF |
 | Native 20 Hz, full 2912 frames, Linux bare metal | 2 missed, p50 work 25.0 ms, ATE 1.282 m |
-| Native 20 Hz, full 2912 frames, QNX QEMU | 12 missed, p50 work 30.5 ms, ATE 1.498 m |
+| Native 20 Hz, full 2912 frames, QNX QEMU | 12–17 warm / 128 cold missed, p50 work 30.5 ms, ATE 1.498–1.525 m |
 | Native 20 Hz, full 2912 frames, Linux QEMU | 0 missed, p50 work 22.9 ms, ATE 1.282 m |
 | QNX native 300 frames, `SCHED_FIFO` 10 + `mlockall` | 2 missed, p99 work 46.3 ms |
-| QNX native 300 frames, 4 CPU hogs, FIFO 20 | 1 missed, p99 late 47.0 ms |
+| QNX native 300 frames, 4 CPU hogs, FIFO 20 | 3 missed, p99 late 49.5 ms |
 | QNX native 300 frames, 4 CPU hogs, no FIFO | 300 missed, p50 late 11.5 s |
 | Linux QEMU 300 frames, 4 CPU hogs, FIFO 20 | 17 missed, p99 late 73.9 ms |
 | Linux QEMU 300 frames, 4 CPU hogs, no FIFO | 299 missed, p50 late 17.6 s |
@@ -96,7 +98,7 @@ EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure,
 | Platform | Mode | Missed | p50 work | p99 work | p50 late | p99 late | ATE SE(3) | Tracked |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Linux bare metal | native 20 Hz | 2 | 25.0 ms | 37.2 ms | 25.1 ms | 37.4 ms | 1.282 m | 95.57 % |
-| QNX 8.0 QEMU | native 20 Hz | 12 | 30.5 ms | 46.5 ms | 31.1 ms | 47.4 ms | 1.498 m | 93.75 % |
+| QNX 8.0 QEMU | native 20 Hz | 12–128 | 30.5–31.6 ms | 46.5–57.1 ms | 31.1–32.6 ms | 47.4–83.2 ms | 1.498–1.525 m | 93.75–94.64 % |
 | Linux QEMU | native 20 Hz, FIFO | 0 | 22.9 ms | 32.6 ms | 23.0 ms | 32.7 ms | 1.282 m | 95.57 % |
 | Linux QEMU | native 20 Hz, CFS | 0 | 22.5 ms | 34.5 ms | 22.7 ms | 34.6 ms | 1.282 m | 95.57 % |
 | Linux bare metal | fixed 25 Hz | 221 | 24.2 ms | 48.9 ms | 24.4 ms | 351.9 ms | 1.467 m | 95.57 % |
@@ -109,9 +111,11 @@ EuRoC `V1_01_easy`, all 2912 frames, monocular `OrbSlam`, no loop closure,
 Fixed-rate runs do not drop late frames, so overruns can accumulate into a
 backlog. The QNX 30 Hz row is a ~19 s backlog, not a 34 ms per-frame result.
 `work` excludes backlog; `late` includes it. In the identical QEMU guest,
-Linux produced the same trajectory at all four schedules; QNX schedules
-diverged. The bare-metal fixed-rate rows are an earlier pass. Full details,
-RPE, fault injection, and memory: [`docs/results.md`](docs/results.md).
+Linux produced the same trajectory at all four schedules. QNX native was run
+three times: warm runs missed 12 and 17 frames, a cold-cache run missed 128.
+The cold run’s decode p99 rose from 8.1 to 20.8 ms on the IDE disk. The
+bare-metal fixed-rate rows are an earlier pass. Full details, RPE, fault
+injection, and memory: [`docs/results.md`](docs/results.md).
 
 ## Architecture
 

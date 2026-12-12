@@ -61,7 +61,8 @@ ssh -p 2223 bench@127.0.0.1 'sudo /home/bench/qnx-slam \
 Fixed 25/30 Hz: replace `--pace timestamps` with `--pace fixed --rate 25` or
 `30`. The CFS run omits `--sched-fifo --priority 10`.
 
-CPU-hog pair, matching the QNX stress setup (`qnx-hog` builds for Linux too):
+CPU-hog pair, matching the QNX stress setup (`qnx-hog` builds for Linux too;
+both pairs use `mlockall`):
 
 ```bash
 scp -P 2223 target/release/qnx-hog bench@127.0.0.1:/home/bench/

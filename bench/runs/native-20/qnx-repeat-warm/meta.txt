@@ -1,0 +1,16 @@
+mode=timestamps
+replay_hz=20
+scale=0.5
+keypoints=400
+frames=2912
+sched_fifo=1
+priority=10
+mlockall=1
+cache=warm (third run, after a full pass)
+missed=17
+proc_misses=1
+p50_work_ms=31.6
+p99_work_ms=46.9
+max_work_ms=59.7
+p99_late_ms=47.9
+max_late_ms=60.7

@@ -9,14 +9,16 @@ trajectories where kept, and stress meta/run logs.
 | Directory | What it is |
 |---|---|
 | `native-20/linux/` | Full `V1_01_easy`, native 20 Hz, Linux |
-| `native-20/qnx/` | Full `V1_01_easy`, native 20 Hz, QNX + mlockall |
+| `native-20/qnx/` | Full `V1_01_easy`, native 20 Hz, QNX + mlockall (warm) |
+| `native-20/qnx-repeat-cold/` | Same run, first pass after boot (cold cache) |
+| `native-20/qnx-repeat-warm/` | Same run, third pass (warm cache) |
 | `linux-vm/` | Identical 4-vCPU / 2 GB QEMU guest: native 20 Hz FIFO/CFS, fixed 25/30 Hz, hog pair |
-| `qnx-stress/fifo1-verified/` | 300 frames, 4 hog threads, `SCHED_FIFO` 20 |
-| `qnx-stress/fifo0-verified/` | Same load, no `SCHED_FIFO` |
+| `qnx-stress/fifo1-mlockall/` | 300 frames, 4 hog threads, `SCHED_FIFO` 20, mlockall |
+| `qnx-stress/fifo0-mlockall/` | Same load, no `SCHED_FIFO`, mlockall |
 | `qnx-stress/drop-late-30/` | Fixed 30 Hz with `--drop-late` |
 | `fault/` | Drop, blank, and delay latency CSVs |
 
-The two `fifo*-verified` directories contain:
+The two `fifo*-mlockall` directories contain:
 
 - `latency.csv` — frame, scheduled offset, decode, estimator, work, lateness,
   status

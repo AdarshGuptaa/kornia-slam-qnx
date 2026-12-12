@@ -1,0 +1,16 @@
+mode=timestamps
+replay_hz=20
+scale=0.5
+keypoints=400
+frames=2912
+sched_fifo=1
+priority=10
+mlockall=1
+cache=cold (first run after boot)
+missed=128
+proc_misses=6
+p50_work_ms=30.9
+p99_work_ms=57.1
+max_work_ms=153.4
+p99_late_ms=83.2
+max_late_ms=154.2

@@ -31,8 +31,8 @@ EuRoC cam0 is a **20 Hz** stream: the `data.csv` timestamps are 50 ms apart
 
 The QNX target is QNX SDP 8.0.0 (image build 2026-10-30) in QEMU 7.2.22, KVM,
 4 vCPU, 2 GB RAM, vCPUs pinned to host CPUs 4–11. The runner uses
-`SCHED_FIFO` priority 10, `mlockall`, and runs as root. Linux is bare metal
-with `mlockall` but CFS scheduling.
+`SCHED_FIFO` priority 10, `mlockall`, and runs as root. Bare-metal Linux is
+kept as a hardware reference (CFS, `mlockall`).
 
 A second Linux guest uses the same `qnx-qemu` container, QEMU 7.2.22, `-smp 4`,
 `-m 2G`, `-cpu host`, cpuset 4–11, `SCHED_FIFO` 10, and `mlockall`. It runs
@@ -48,13 +48,19 @@ EuRoC `V1_01_easy`, all 2912 frames, `--scale 0.5 --keypoints 400`.
 | Platform | Missed | p50 work | p95 work | p99 work | max work | p50 late | p99 late | max late | p50 proc | p99 proc |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Linux bare metal | 2 / 2912 | 25.0 ms | 33.3 ms | 37.2 ms | 54.8 ms | 25.1 ms | 37.4 ms | 54.9 ms | 20.6 ms | 32.3 ms |
-| QNX QEMU, FIFO 10 | 12 / 2912 | 30.5 ms | 41.9 ms | 46.5 ms | 116.5 ms | 31.1 ms | 47.4 ms | 117.1 ms | 24.2 ms | 40.7 ms |
+| QNX QEMU, FIFO 10 (warm) | 12 / 2912 | 30.5 ms | 41.9 ms | 46.5 ms | 116.5 ms | 31.1 ms | 47.4 ms | 117.1 ms | 24.2 ms | 40.7 ms |
+| QNX QEMU, FIFO 10 (cold repeat) | 128 / 2912 | 30.9 ms | 44.7 ms | 57.1 ms | 153.4 ms | 31.8 ms | 83.2 ms | 154.2 ms | 24.6 ms | 43.3 ms |
+| QNX QEMU, FIFO 10 (warm repeat) | 17 / 2912 | 31.6 ms | 42.0 ms | 46.9 ms | 59.7 ms | 32.6 ms | 47.9 ms | 60.7 ms | 25.6 ms | 41.3 ms |
 | Linux QEMU, FIFO 10 | 0 / 2912 | 22.9 ms | 29.9 ms | 32.6 ms | 39.5 ms | 23.0 ms | 32.7 ms | 39.6 ms | 19.1 ms | 28.3 ms |
 | Linux QEMU, CFS | 0 / 2912 | 22.5 ms | 30.5 ms | 34.5 ms | 43.3 ms | 22.7 ms | 34.6 ms | 43.4 ms | 19.2 ms | 30.5 ms |
 
 At the native 20 Hz cadence, QNX meets the 50 ms end-to-end budget on 99.6 %
-of frames. In the identical VM, Linux meets it on every frame, with 7.6 ms more
-median headroom. The estimator alone misses once on QNX but never on Linux.
+of frames in the first warm run. Its median work is stable across repeats
+(30.5–31.6 ms), but the deadline tail is not: warm runs miss 12 and 17 frames,
+while a cold-cache run misses 128. The cold run’s decode p99 rose from 8.1 to
+20.8 ms, and its lateness p99 from 47.9 to 83.2 ms. The QNX disk is IDE; this
+is the main cold-start penalty. In the identical VM, Linux meets every 20 Hz
+deadline with 7.6 ms more median headroom.
 
 ## Fixed-rate stress, full sequence
 
@@ -81,8 +87,11 @@ dropped and the tail stays under 75 ms, but the fixed schedule still leaves
 
 In the identical VM, Linux keeps 25 Hz and 30 Hz mostly on schedule: 0 and 29
 missed frames. The Linux QEMU rows used `SCHED_FIFO` 10; the CFS native row is
-in the native table. QNX’s 25/30 Hz rows use the same runner source and
-workload, so the gap is the guest OS/scheduler, not a different configuration.
+in the native table. QNX’s 25/30 Hz rows use the same estimator and workload,
+but an earlier runner revision whose timing-metric changes do not affect
+successful-frame work, and they are single runs. The gap is primarily the
+guest OS/scheduler; IDE vs virtio disk and the guest kernel remain as disclosed
+differences.
 
 ## QNX memory and telemetry, 300 frames
 
@@ -92,24 +101,23 @@ workload, so the gap is the guest OS/scheduler, not a different configuration.
 | No mlockall | 0 / 300 | 30.1 ms | 45.9 ms | 30.4 ms | 46.3 ms | 47.3 ms | 38.8 ms |
 | Telemetry on | 0 / 300 | 30.2 ms | 42.6 ms | 30.6 ms | 43.1 ms | 47.4 ms | 37.7 ms |
 
-The stress pair is verified with the hog running (`pidin` check) and retained
-under `bench/runs/qnx-stress/`.
-
 ## Scheduling stress, 300 frames
 
 Native 20 Hz; four busy-spin threads at `SCHED_RR` 10.
 
 | Experiment | Missed | p50 work | p99 work | p50 late | p99 late | max late | p99 proc |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| QNX, `SCHED_FIFO` 20 | 1 / 300 | 30.3 ms | 46.7 ms | 30.6 ms | 47.0 ms | 50.2 ms | 42.1 ms |
-| QNX, no `SCHED_FIFO` | 300 / 300 | 151.0 ms | 288.4 ms | 11,523.4 ms | 30,474.6 ms | 30,802.6 ms | 169.6 ms |
+| QNX, `SCHED_FIFO` 20 | 3 / 300 | 30.4 ms | 49.1 ms | 30.8 ms | 49.5 ms | 57.9 ms | 43.6 ms |
+| QNX, no `SCHED_FIFO` | 300 / 300 | 154.9 ms | 236.0 ms | 11,453.8 ms | 29,738.0 ms | 30,085.4 ms | 122.6 ms |
 | Linux VM, `SCHED_FIFO` 20 | 17 / 300 | 19.2 ms | 29.8 ms | 19.7 ms | 73.9 ms | 80.9 ms | 26.1 ms |
 | Linux VM, no `SCHED_FIFO` | 299 / 300 | 21.2 ms | 979.4 ms | 17,560.3 ms | 76,295.7 ms | 78,044.9 ms | 975.8 ms |
 
-`SCHED_FIFO` helps both guests: QNX drops from 300 to 1 missed frame, Linux
+`SCHED_FIFO` helps both guests: QNX drops from 300 to 3 missed frames, Linux
 from 299 to 17. QNX is stronger under the same hog load, but Linux also keeps
 the median work low; its failures are scheduling stalls, visible as the 979 ms
-p99 work and 74–81 s lateness tail without FIFO.
+p99 work and 74–81 s lateness tail without FIFO. Both pairs use `mlockall`.
+The QNX pair is checked with `pidin` and retained under
+`bench/runs/qnx-stress/`.
 
 ## Fault injection
 
@@ -155,18 +163,22 @@ All full-sequence, monocular, no loop closure.
 |---|---|---|---:|---:|---:|---:|---:|
 | Linux | native 20 Hz | 1.282 m | 0.867 m | 95.57 % | 0 | 0.414 m / 1.56° | 2.378 m / 4.46° |
 | Linux QEMU | native + fixed 25/30 | 1.282 m | 0.867 m | 95.57 % | 0 | 0.414 m / 1.56° | 2.378 m / 4.46° |
-| QNX | native 20 Hz | 1.498 m | 1.427 m | 93.75 % | 1 | 0.423 m / 7.30° | 2.497 m / 35.05° |
+| QNX | native 20 Hz (run 1) | 1.498 m | 1.427 m | 93.75 % | 1 | 0.423 m / 7.30° | 2.497 m / 35.05° |
+| QNX | native 20 Hz (cold repeat) | 1.498 m | 1.427 m | 93.75 % | 1 | 0.423 m / 7.30° | 2.497 m / 35.05° |
+| QNX | native 20 Hz (warm repeat) | 1.525 m | 1.510 m | 94.64 % | 0 | 0.435 m / 6.22° | 2.492 m / 27.48° |
 | Linux | fixed 25 Hz | 1.467 m | 1.312 m | 95.57 % | 0 | 0.432 m / 2.97° | 2.495 m / 18.42° |
 | Linux | fixed 30 Hz | 1.262 m | 0.908 m | 95.57 % | 0 | 0.413 m / 1.55° | 2.364 m / 4.64° |
 | QNX | fixed 25 Hz | 1.414 m | 0.984 m | 94.99 % | 1 | 0.418 m / 1.92° | 2.377 m / 5.77° |
 | QNX | fixed 30 Hz | 1.374 m | 0.928 m | 95.50 % | 0 | 0.418 m / 1.37° | 2.399 m / 4.50° |
 
 All four full-sequence Linux QEMU runs produced the same trajectory hash, so
-their accuracy row is collapsed. QNX schedules diverge: native and fixed-25
-have one jump and high yaw RPE; fixed-30 is closer to Linux. The bare-metal
-fixed rows are from an earlier pass and differ, so do not read their ATE
-differences as a rate effect. ATE remains stochastic across schedules on QNX
-because local mapping and RANSAC see different timing.
+their accuracy row is collapsed. QNX runs 1 and 2 also match exactly, but the
+warm repeat differs: ATE 1.525 m, no jump, RPE10 yaw 27.5°. QNX yaw RPE remains
+6–7° at 1 s and 27–35° at 10 s, well above Linux’s 1.56°/4.46°. QNX fixed-30 is
+closer to Linux (1.37°/4.50°), so the native/25 Hz drift is schedule- and
+run-dependent, not a different estimator. The bare-metal fixed rows are from
+an earlier pass and differ, so do not read their ATE differences as a rate
+effect.
 
 ## Reproduce
 
@@ -205,8 +217,10 @@ Score a trajectory:
 
 - The primary comparison is two identical QEMU guests (4 vCPU, 2 GB, same host
   CPU set, `SCHED_FIFO` 10, `mlockall`). The QNX disk is IDE; the Linux guest
-  uses virtio, so disk I/O is not identical. Bare-metal Linux is a reference,
-  not the OS comparison.
+  uses virtio, so disk I/O is not identical. QNX’s cold-cache native run misses
+  128 frames; warm runs miss 12–17. Report the warm-cache steady state only
+  with that cold-start caveat. Bare-metal Linux is a reference, not the OS
+  comparison.
 - Telemetry is synchronous. A broken pipe disables it, but a slow reader can
   backpressure the runner; the telemetry-on row used the fast local bridge.
 - No Windows row, real camera/IMU, Raspberry Pi, thermal/power measurement,

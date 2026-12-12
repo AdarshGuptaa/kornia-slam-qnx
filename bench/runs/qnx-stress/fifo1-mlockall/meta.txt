@@ -1,9 +1,9 @@
-date=2026-12-12T03:43:29+05:30
+date=2026-12-12T05:27:56+05:30
 fifo=1
 priority=20
 hog_threads=4
 hog_policy=SCHED_RR
-hog_check=pidin (output not retained for this run)
+mlockall=1
 frames=300
 pace=timestamps
 rc=0

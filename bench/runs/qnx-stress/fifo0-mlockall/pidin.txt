@@ -1,0 +1,5 @@
+ 1626133   1 ./qnx-hog                     10r NANOSLEEP                                  
+ 1626133   2 ./qnx-hog                     10r READY                                      
+ 1626133   3 ./qnx-hog                     10r RUNNING                                    
+ 1626133   4 ./qnx-hog                     10r READY                                      
+ 1626133   5 ./qnx-hog                     10r RUNNING                                    

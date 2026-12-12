@@ -100,6 +100,7 @@ QNX_HOST_IP="$ip" QNX_PORT="$port" QNX_TARGET_DIR="$target_dir" \
   --pace timestamps \
   --scale 0.5 \
   --keypoints 400 \
+  --mlockall \
   "${fifo_args[@]}" \
   --trajectory-out "/data/traj-stress-${tag}.txt" \
   --latency-out "/data/latency-stress-${tag}.csv" \
@@ -122,6 +123,7 @@ scp -q "${scp_opts[@]}" \
   fi
   echo "hog_threads=${HOG_THREADS:-4}"
   echo "hog_policy=SCHED_RR"
+  echo "mlockall=1"
   echo "frames=${FRAMES:-300}"
   echo "pace=timestamps"
   echo "rc=$rc"

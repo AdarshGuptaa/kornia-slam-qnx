@@ -220,15 +220,19 @@ platform. The current demo is V1_01_easy, monocular cam0; MH_01 is next.
 
 ### 8.5 Fairness caveat
 
-QNX runs in QEMU; Linux and Windows can run bare metal. Raw wall time is not a
-fair "QNX is faster" claim. State this in the README:
+The primary comparison runs QNX and Linux in identical 4-vCPU / 2 GB QEMU
+guests with the same host CPU set, `SCHED_FIFO` 10, and `mlockall`. Bare-metal
+Linux is a hardware reference. Raw wall time is not a fair "QNX is faster"
+claim. State this in the README:
 
-- accuracy is like-for-like (same algorithm, same data);
+- accuracy is measured, not assumed equal; QNX yaw drift is higher in the
+  native and 25 Hz runs;
 - deadline behaviour is the QNX-specific result;
-- QEMU timing is virtualized and labelled as such.
+- QEMU timing is virtualized and labelled as such;
+- QNX uses an IDE disk, Linux virtio; that residual is disclosed.
 
-For a stricter comparison, run Linux in the same QEMU version with the same
-vCPU/RAM, or run QNX on a Raspberry Pi 5. Both are optional, not required.
+The stricter same-QEMU comparison is now implemented. QNX on a Raspberry Pi 5
+remains optional.
 
 ### 8.6 Other pipelines
 

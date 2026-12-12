@@ -1,0 +1,5 @@
+ 1224725   1 ./qnx-hog                     10r NANOSLEEP                                  
+ 1224725   2 ./qnx-hog                     10r RUNNING                                    
+ 1224725   3 ./qnx-hog                     10r RUNNING                                    
+ 1224725   4 ./qnx-hog                     10r READY                                      
+ 1224725   5 ./qnx-hog                     10r RUNNING                                    
