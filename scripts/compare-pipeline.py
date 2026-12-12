@@ -132,6 +132,16 @@ def main():
             raise SystemExit("Guest clip timestamps do not match local input")
     else:
         os_name = platform.platform()
+    # Validate the deployed executable before spending a full sequence run on it.
+    help_command = [*ssh, f"{guest_binary} --help"] if ssh else [str(a.binary), "--help"]
+    help_run = subprocess.run(help_command, capture_output=True, text=True, timeout=30)
+    help_text = help_run.stdout + help_run.stderr
+    (a.output / "binary-help.txt").write_text(help_text)
+    if help_run.returncode:
+        raise RuntimeError("Executable help failed before benchmark")
+    required = {flag for mode in modes for flag in MODES[mode] if flag.startswith("--")}
+    if any(flag not in help_text for flag in required):
+        raise RuntimeError("Executable lacks requested pipeline options; check build identity")
     clip_manifest = a.data / "clip-manifest.json"
     environment = {"source_commit": a.source_commit, "binary_sha256": digest(a.binary),
                    "camera_csv_sha256": digest(camera_csv), "os": os_name,
