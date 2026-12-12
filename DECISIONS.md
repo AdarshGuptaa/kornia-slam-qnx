@@ -784,6 +784,29 @@ what changed, but why the current shape is the way it is.
   its 2401 late count is backlog. The next experiments are a virtio QNX disk
   and a blocking `atomic-wait` backend; neither is claimed as measured.
 
+#### D-043 — Do not merge the buffered pipeline as a performance win
+
+- **Date:** 2026-12-13
+- **Status:** accepted
+- **Context:** PR #1 (`feature/buffered-slam-pipeline`) adds opt-in image
+  prefetch and asynchronous evidence/telemetry output. Its 300-frame QNX
+  crosscheck looked promising, but the full-sequence feature comparison was
+  unfinished and the combined mode was unstable.
+- **Decision:** Do not merge PR #1 as-is and do not claim a prefetch speedup.
+  Keep a prefetch-only extraction on `prefetch-only` (`813e028`) for follow-up.
+  Async output and the combined mode are not merged.
+- **Alternatives:** Merge both features behind flags; merge prefetch only as a
+  performance improvement; close the PR.
+- **Why:** On the 4-vCPU / 2-GB QNX guest, full 2,912-frame prefetch missed
+  90 and 77 frames; serial missed 504 and 57. Prefetch lowers main-thread work
+  by ~3 ms but raises estimator median by ~4 ms because the preparation worker
+  inherits FIFO 10 and competes with the estimator. The combined mode missed
+  45–100/300 with 17–31 input underruns.
+- **Consequences:** PR #1 gets the crosscheck and a “do not merge as a
+  performance win” recommendation. The next experiment is a lower-priority
+  preparation worker or spare CPU capacity, followed by another full-sequence
+  comparison. The submission does not depend on this feature.
+
 ## Rejected options
 
 These were considered and deliberately not chosen.
