@@ -34,13 +34,17 @@ def main():
     p.add_argument("--source-commit", required=True, help="commit used to build the executable")
     p.add_argument("--frames", type=int, default=300)
     p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--timeout", type=int, default=900, help="maximum seconds per run")
     p.add_argument("--modes", default="serial,prefetch,output,buffered")
     p.add_argument("--ssh-key", type=Path, help="enables QNX deployment on localhost only")
     p.add_argument("--port", type=int, default=2222)
     p.add_argument("--remote-data", default="/data/kornia-demo")
+    p.add_argument("--mlockall", action="store_true", help="request the upstream memory-lock setting")
+    p.add_argument("--first-after-guest-reboot", action="store_true",
+                   help="label first run as post-reboot; caller must actually reboot first")
     a = p.parse_args()
     modes = a.modes.split(",")
-    if not modes or any(m not in MODES for m in modes) or a.repeat < 1 or a.frames < 1:
+    if not modes or any(m not in MODES for m in modes) or a.repeat < 1 or a.frames < 1 or a.timeout < 1:
         p.error("invalid modes, repeat count or frame count")
     if not 1024 <= a.port <= 65535:
         p.error("use an unprivileged SSH port")
@@ -84,8 +88,10 @@ def main():
                    "created_utc": datetime.now(timezone.utc).isoformat(),
                    "frames": a.frames, "scale": .5, "keypoints": 400, "pace": "timestamps",
                    "clip_manifest_sha256": digest(clip_manifest) if clip_manifest.exists() else None,
-                   "cache_condition": "uncontrolled; ordered sequential runs, not cold-cache experiments",
-                   "telemetry_enabled": False, "mlockall_requested": False,
+                   "cache_condition": ("first run after guest reboot, subsequent runs warm; host cache uncontrolled"
+                                       if a.first_after_guest_reboot else
+                                       "uncontrolled; ordered sequential runs, not cold-cache experiments"),
+                   "telemetry_enabled": False, "mlockall_requested": a.mlockall,
                    "scheduler": "SCHED_FIFO priority 10 requested" if ssh else "host default"}
     (a.output / "environment.json").write_text(json.dumps(environment, indent=2)+"\n")
     results = []
@@ -110,10 +116,12 @@ def main():
                            "--latency-out", csv_arg, *MODES[mode]]
                 if ssh:
                     command += ["--sched-fifo", "--priority", "10"]
+                if a.mlockall:
+                    command += ["--mlockall"]
                 (directory / "command.json").write_text(json.dumps(command, indent=2)+"\n")
                 print(f"Running {name}: {os_name}", flush=True)
                 run = subprocess.run([*ssh, shlex.join(command)] if ssh else command,
-                                     capture_output=True, text=True, timeout=300)
+                                     capture_output=True, text=True, timeout=a.timeout)
                 (directory / "stdout.txt").write_text(run.stdout)
                 (directory / "stderr.txt").write_text(run.stderr)
                 print(run.stdout, end="", flush=True)
@@ -122,6 +130,10 @@ def main():
                         subprocess.run([*scp, f"root@127.0.0.1:{source}", str(dest)], check=True)
                 if run.returncode:
                     raise RuntimeError(f"{name} failed; inspect retained stdout/stderr")
+                if a.mlockall and "mlockall: current and future pages locked" not in run.stderr:
+                    raise RuntimeError("Requested memory locking was not acknowledged; benchmark invalid")
+                if ssh and "sched: SCHED_FIFO priority 10" not in run.stderr:
+                    raise RuntimeError("Requested FIFO scheduling was not acknowledged; benchmark invalid")
                 rows = list(csv.DictReader(io.StringIO(latency.read_text())))
                 assert len(rows) == a.frames, "missing timing records"
                 assert [r["timestamp_ns"] for r in rows] == stamps, "frame order mismatch"
@@ -137,7 +149,8 @@ def main():
                 result = {"run": name, "frames": len(rows), "poses": len(trajectory.read_text().splitlines()),
                           "misses": int(missed.group(1)), "p95_work_ms": percentile(work, .95),
                           "p99_work_ms": percentile(work, .99), "max_lateness_ms": max(late),
-                          "input_underruns": sum(r["input_underrun"] == "true" for r in rows),
+                          "input_underruns": (sum(r["input_underrun"] == "true" for r in rows)
+                                              if "input_underrun" in rows[0] else None),
                           "trajectory_sha256": digest(trajectory), "latency_sha256": digest(latency)}
                 results.append(result)
                 (a.output / "summary.json").write_text(json.dumps(results, indent=2)+"\n")
