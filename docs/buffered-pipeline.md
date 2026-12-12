@@ -116,8 +116,14 @@ and pass it literally; Linux Git cannot resolve the Windows `.git` pointer.
 The script uses four modes: serial, prefetch only, async output only, and both.
 Alternate rounds reverse order. These are uncontrolled-cache runs, not proof
 of cold-cache performance. Do not build other software during measurements.
-The script currently disables telemetry and does not request `mlockall`; its
-QNX runs request FIFO 10, host runs use the host default. Label these differences.
+The script defaults to telemetry off and no memory locking. Use `--telemetry`
+to exercise frame, keypoint and map output through a fast-draining host reader,
+and `--mlockall` to request memory locking. QNX runs request FIFO 10; host runs
+use the host default. `--power-log` accepts the live JSONL produced by
+`scripts/watch-benchmark-power.ps1` and requires fresh AC samples before and
+throughout each timed run. Label these settings when comparing results.
+Telemetry stdout is retained losslessly as `telemetry.jsonl.gz`; its index
+records event counts and any incomplete final event at bounded shutdown.
 Run a separate telemetry-on slow-reader experiment before claiming that live
 visualization cannot influence pose timing.
 
